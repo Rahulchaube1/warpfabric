@@ -30,6 +30,8 @@ jobs:
         run: cargo clippy -p warpfabric-core -p warpfabric-cli --all-targets -- -D warnings
 
   python-wheel-and-tests:
+    env:
+      PYTHONUTF8: "1"
     name: Python Wheel & Pytest (${{ matrix.os }} / py${{ matrix.python-version }})
     runs-on: ${{ matrix.os }}
     strategy:
