@@ -1,0 +1,18 @@
+name: Feature Request
+description: Propose a new kernel, backend, KV-cache tier, or model preset for WarpFabric
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Bottleneck or Pain Point
+      description: What real AI training, RL, or serving bottleneck does this solve?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed API or Architecture
+      description: How should this work in Rust (`warpfabric-core`) and Python (`warpfabric`)?
+    validations:
+      required: true

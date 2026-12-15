@@ -1,0 +1,23 @@
+cff-version: 1.2.0
+message: "If you use WarpFabric in research, benchmarks, or production AI infrastructure, please cite it as below."
+type: software
+title: "WarpFabric: Unified Zero-Copy Rust Tensor Fabric, Multi-Tier KV-Cache, Async RL Sync & Cluster Diagnostics"
+authors:
+  - family-names: "Chaube"
+    given-names: "Rahul"
+    affiliation: "EverestQ"
+    website: "https://www.rahulchaube1.com/"
+repository-code: "https://github.com/Rahulchaube1/warpfabric"
+url: "https://github.com/Rahulchaube1/warpfabric"
+license: "MIT OR Apache-2.0"
+version: "0.1.0"
+date-released: "2026-12-15"
+keywords:
+  - artificial-intelligence
+  - pytorch
+  - vllm
+  - kv-cache
+  - safetensors
+  - reinforcement-learning
+  - distributed-training
+  - rust

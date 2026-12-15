@@ -1,0 +1,23 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/warpfabric-core",
+    "crates/warpfabric-py",
+    "crates/warpfabric-cli",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "MIT OR Apache-2.0"
+authors = ["Rahul Chaube <https://www.rahulchaube1.com/>"]
+repository = "https://github.com/Rahulchaube1/warpfabric"
+documentation = "https://github.com/Rahulchaube1/warpfabric#readme"
+keywords = ["ai", "llm", "kv-cache", "safetensors", "pytorch"]
+categories = ["science", "concurrency", "memory-management", "data-structures"]
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1
+strip = "symbols"

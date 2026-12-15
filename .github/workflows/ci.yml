@@ -1,0 +1,61 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  rust-check:
+    name: Rust Tests & Clippy (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy, rustfmt
+      - uses: Swatinem/rust-cache@v2
+      - name: Format check
+        run: cargo fmt --all -- --check
+      - name: Core & CLI tests
+        run: cargo test -p warpfabric-core -p warpfabric-cli
+      - name: Clippy check
+        run: cargo clippy -p warpfabric-core -p warpfabric-cli --all-targets -- -D warnings
+
+  python-wheel-and-tests:
+    name: Python Wheel & Pytest (${{ matrix.os }} / py${{ matrix.python-version }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+        python-version: ["3.10", "3.12"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Install Maturin & Pytest
+        run: pip install maturin pytest
+      - name: Build & Install Release Wheel
+        run: |
+          maturin build --release -o dist
+          pip install --force-reinstall dist/warpfabric-*.whl
+      - name: Run Python Integration Suite
+        run: pytest -v tests/
+      - name: Run All Examples & Benchmark Smoke Test
+        run: |
+          python examples/01_zero_oom_planner.py
+          python examples/02_tiered_kv_cache_agent.py
+          python examples/03_fast_dataloader_and_stream.py
+          python examples/04_async_rl_lora_sync.py
+          python examples/05_cluster_stall_watchdog.py
+          python benchmarks/run_benchmarks.py

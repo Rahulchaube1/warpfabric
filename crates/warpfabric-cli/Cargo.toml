@@ -1,0 +1,18 @@
+[package]
+name = "warpfabric-cli"
+description = "Fast single-binary CLI for WarpFabric: Zero-OOM 5D planner, Safetensors inspector, hardware cluster doctor, DualPath analyzer & micro-benchmarks."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+documentation.workspace = true
+
+[[bin]]
+name = "warpfabric"
+path = "src/main.rs"
+
+[dependencies]
+clap = { version = "4", features = ["derive"] }
+serde_json = "1"
+warpfabric-core = { path = "../warpfabric-core", version = "0.1.0" }

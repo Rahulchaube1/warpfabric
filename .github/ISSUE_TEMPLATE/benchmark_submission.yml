@@ -1,0 +1,18 @@
+name: Benchmark Submission
+description: Share reproducible hardware benchmarks (H100, H200, B200, MI300X, Apple Silicon, NVMe)
+labels: ["benchmark"]
+body:
+  - type: input
+    id: hardware
+    attributes:
+      label: Hardware & OS Specs
+      placeholder: "e.g., 8x H100 SXM5, Dual EPYC 9654, Gen5 NVMe, InfiniBand NDR, Ubuntu 24.04"
+    validations:
+      required: true
+  - type: textarea
+    id: output
+    attributes:
+      label: Raw Output (`warpfabric bench` / `python benchmarks/run_benchmarks.py`)
+      render: text
+    validations:
+      required: true

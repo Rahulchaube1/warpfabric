@@ -1,0 +1,45 @@
+{% set name = "warpfabric" %}
+{% set version = "0.1.0" %}
+
+package:
+  name: {{ name|lower }}
+  version: {{ version }}
+
+source:
+  url: https://github.com/Rahulchaube1/warpfabric/archive/refs/tags/v{{ version }}.tar.gz
+  sha256: REPLACE_WITH_RELEASE_TARBALL_SHA256
+
+build:
+  number: 0
+  script: {{ PYTHON }} -m pip install . -vv --no-deps --no-build-isolation
+
+requirements:
+  build:
+    - {{ compiler('rust') }}
+    - {{ compiler('c') }}
+    - cargo-bundle-licenses
+  host:
+    - python
+    - pip
+    - maturin >=1.7,<2.0
+  run:
+    - python
+
+test:
+  imports:
+    - warpfabric
+  commands:
+    - python -c "import warpfabric as wf; assert wf.__version__ == '{{ version }}'"
+
+about:
+  home: https://github.com/Rahulchaube1/warpfabric
+  summary: Unified zero-copy Rust tensor fabric, multi-tier KV-cache, Safetensors streamer, GIL-free DataLoader, async RL sync & Zero-OOM diagnostics
+  license: MIT OR Apache-2.0
+  license_file:
+    - LICENSE-MIT
+    - LICENSE-APACHE
+  dev_url: https://github.com/Rahulchaube1/warpfabric
+
+extra:
+  recipe-maintainers:
+    - Rahulchaube1

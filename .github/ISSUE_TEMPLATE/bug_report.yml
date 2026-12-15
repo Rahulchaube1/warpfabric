@@ -1,0 +1,26 @@
+name: Bug Report
+description: Report a bug, memory regression, or crash in WarpFabric
+labels: ["bug", "triage"]
+body:
+  - type: textarea
+    id: summary
+    attributes:
+      label: What happened?
+      description: Clear, concise description of the bug and affected subsystem (safetensors, vtm, dataloader, planner, rl_sync, diagnostics, router).
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Minimal Reproduction
+      description: Code snippet or CLI command to reproduce the issue.
+      render: python
+    validations:
+      required: true
+  - type: input
+    id: env
+    attributes:
+      label: Environment
+      placeholder: "e.g., Ubuntu 24.04, Python 3.12, Rust 1.85, WarpFabric 0.1.0, H100/CPU"
+    validations:
+      required: true

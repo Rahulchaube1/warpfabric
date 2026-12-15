@@ -1,0 +1,69 @@
+[build-system]
+requires = ["maturin>=1.7,<2.0"]
+build-backend = "maturin"
+
+[project]
+name = "warpfabric"
+version = "0.1.0"
+description = "Unified zero-copy Rust tensor fabric, multi-tier KV-cache engine, parallel Safetensors streamer, GIL-free DataLoader, async RL sync buffer & zero-OOM cluster diagnostics for PyTorch, vLLM, and SGLang."
+readme = "README.md"
+license = { text = "MIT OR Apache-2.0" }
+requires-python = ">=3.9"
+authors = [
+    { name = "Rahul Chaube" }
+]
+maintainers = [
+    { name = "Rahul Chaube" }
+]
+keywords = [
+    "ai",
+    "machine-learning",
+    "deep-learning",
+    "pytorch",
+    "vllm",
+    "sglang",
+    "llm",
+    "kv-cache",
+    "safetensors",
+    "dataloader",
+    "reinforcement-learning",
+    "distributed-training",
+    "rust",
+]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Developers",
+    "Intended Audience :: Science/Research",
+    "License :: OSI Approved :: MIT License",
+    "License :: OSI Approved :: Apache Software License",
+    "Operating System :: POSIX :: Linux",
+    "Operating System :: MacOS",
+    "Operating System :: Microsoft :: Windows",
+    "Programming Language :: Rust",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.9",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+    "Topic :: System :: Distributed Computing",
+]
+
+[project.urls]
+Homepage = "https://github.com/Rahulchaube1/warpfabric"
+Repository = "https://github.com/Rahulchaube1/warpfabric"
+Documentation = "https://github.com/Rahulchaube1/warpfabric#readme"
+"Bug Tracker" = "https://github.com/Rahulchaube1/warpfabric/issues"
+Changelog = "https://github.com/Rahulchaube1/warpfabric/releases"
+Sponsor = "https://github.com/sponsors/Rahulchaube1"
+Author = "https://www.rahulchaube1.com/"
+
+[project.scripts]
+warpfabric-py = "warpfabric.cli:main"
+
+[tool.maturin]
+manifest-path = "crates/warpfabric-py/Cargo.toml"
+python-source = "python"
+module-name = "warpfabric._native"
+features = ["pyo3/extension-module"]

@@ -1,0 +1,28 @@
+name: Reproducible Benchmarks
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "0 6 * * 1"
+
+jobs:
+  bench:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Build CLI & Python Wheel
+        run: |
+          pip install maturin
+          cargo build --release -p warpfabric-cli
+          maturin build --release -o dist
+          pip install --force-reinstall dist/warpfabric-*.whl
+      - name: Run Native Rust & Python Head-to-Head Benchmarks
+        run: |
+          ./target/release/warpfabric doctor
+          ./target/release/warpfabric bench
+          python benchmarks/run_benchmarks.py

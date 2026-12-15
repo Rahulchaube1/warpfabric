@@ -1,0 +1,21 @@
+{
+    "version": "0.1.0",
+    "description": "Unified zero-copy Rust tensor fabric, KV-cache engine, Safetensors streamer & Zero-OOM cluster planner CLI",
+    "homepage": "https://github.com/Rahulchaube1/warpfabric",
+    "license": "MIT OR Apache-2.0",
+    "architecture": {
+        "64bit": {
+            "url": "https://github.com/Rahulchaube1/warpfabric/releases/download/v0.1.0/warpfabric-cli-windows-x86_64.zip",
+            "hash": "REPLACE_WITH_WINDOWS_RELEASE_SHA256"
+        }
+    },
+    "bin": "warpfabric.exe",
+    "checkver": "github",
+    "autoupdate": {
+        "architecture": {
+            "64bit": {
+                "url": "https://github.com/Rahulchaube1/warpfabric/releases/download/v$version/warpfabric-cli-windows-x86_64.zip"
+            }
+        }
+    }
+}
