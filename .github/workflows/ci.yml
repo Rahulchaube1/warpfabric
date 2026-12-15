@@ -47,8 +47,8 @@ jobs:
         run: pip install maturin pytest
       - name: Build & Install Release Wheel
         run: |
-          maturin build --release -o dist
-          pip install --force-reinstall dist/warpfabric-*.whl
+          maturin build --locked --release -i python -o dist
+          python -m pip install --no-index --find-links dist --force-reinstall warpfabric
       - name: Run Python Integration Suite
         run: pytest -v tests/
       - name: Run All Examples & Benchmark Smoke Test

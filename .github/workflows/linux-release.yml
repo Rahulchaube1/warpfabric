@@ -1,0 +1,119 @@
+name: Publish tested Linux binaries
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing version tag with an empty draft GitHub Release
+        required: true
+        type: string
+      container:
+        description: Also publish the tested container to GHCR
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency: linux-release-${{ inputs.tag }}
+
+jobs:
+  build:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-22.04
+    env:
+      TAG: ${{ inputs.tag }}
+    steps:
+      - name: Require a version tag
+        run: '[[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]'
+      - uses: actions/checkout@v4
+        with:
+          ref: refs/tags/${{ inputs.tag }}
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: |
+            3.12
+            3.13
+      - name: Test Rust and package the CLI
+        run: |
+          cargo test --locked -p warpfabric-core -p warpfabric-cli
+          cargo build --release --locked -p warpfabric-cli
+          test "$(target/release/warpfabric --version)" = "warpfabric ${TAG#v}"
+          target/release/warpfabric plan --model llama-3.1-8b --gpus 1 --vram 24 --batch 4 --seq-len 8192 --precision bf16 --kv-precision fp16 --json | jq -e '.kv_cache_gb_per_gpu == 4'
+          mkdir dist
+          tar -czf dist/warpfabric-cli-linux-x86_64.tar.gz LICENSE-APACHE LICENSE-MIT -C target/release warpfabric
+      - name: Build and test each wheel
+        run: |
+          python -m pip install 'maturin>=1.7,<2' twine
+          for py in python3.12 python3.13; do
+            maturin build --locked --release -i "$py" -o dist
+            "$py" -m pip install pytest
+            "$py" -m pip install --no-index --find-links dist "warpfabric==${TAG#v}"
+            "$py" -m pytest -q tests/
+          done
+          twine check --strict dist/*.whl
+          cd dist
+          sha256sum *.whl *.tar.gz > SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux
+          path: dist/
+          if-no-files-found: error
+
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: linux
+      - name: Publish only to the matching empty draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          sha256sum --check SHA256SUMS.txt
+          gh release view "$TAG" --json isDraft,assets | jq -e '.isDraft and (.assets | length == 0)'
+          gh release upload "$TAG" *.whl *.tar.gz SHA256SUMS.txt
+          gh release view "$TAG" --json assets | jq -e '.assets | length == 4'
+          gh release edit "$TAG" --draft=false
+
+  container:
+    needs: build
+    if: inputs.container
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: linux
+          path: dist
+      - name: Assemble and test the runtime image
+        env:
+          TAG: ${{ inputs.tag }}
+        run: |
+          cd dist
+          sha256sum --check SHA256SUMS.txt
+          mkdir runtime
+          tar -xzf warpfabric-cli-linux-x86_64.tar.gz -C runtime
+          cp *cp312-*.whl runtime/
+          docker build -f ../packaging/linux/Dockerfile --build-arg VERSION="${TAG#v}" -t warpfabric:tested runtime
+          docker run --rm warpfabric:tested --version
+          docker run --rm --entrypoint python warpfabric:tested -c 'import warpfabric'
+      - name: Push the versioned image
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          image="ghcr.io/${GITHUB_REPOSITORY,,}:${TAG#v}"
+          docker tag warpfabric:tested "$image"
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker push "$image"
