@@ -41,6 +41,7 @@ The repository doubles as a custom tap. Update the version and SHA-256 in [the f
 
 ```sh
 brew tap rahulchaube1/warpfabric https://github.com/Rahulchaube1/warpfabric.git
+brew trust --formula rahulchaube1/warpfabric/warpfabric
 brew install rahulchaube1/warpfabric/warpfabric
 brew test rahulchaube1/warpfabric/warpfabric
 ```

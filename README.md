@@ -7,13 +7,51 @@ Use the planner before you allocate a GPU, inspect a Safetensors file without lo
 [Examples](https://github.com/Rahulchaube1/warpfabric/tree/main/examples) ·
 [Architecture](https://github.com/Rahulchaube1/warpfabric/blob/main/ARCHITECTURE.md) ·
 [Benchmarks](https://github.com/Rahulchaube1/warpfabric/blob/main/BENCHMARKS.md) ·
-[Contributing](https://github.com/Rahulchaube1/warpfabric/blob/main/CONTRIBUTING.md)
+[Contribute](#contribute) ·
+[Sponsor](#sponsor-warpfabric)
+
+![Animated comparison of the CLI planner at batch sizes 4, 8 and 6. The estimates are 20.46, 24.46 and 22.46 GiB on a 24 GiB GPU.](https://raw.githubusercontent.com/Rahulchaube1/warpfabric/main/assets/planner-demo.gif)
 
 ## Installation
 
-These commands build version 0.1.0 from the Git tag. Install Git, [stable Rust](https://rustup.rs/) and a C compiler first.
+### Linux binaries
 
-### Python
+[Download version 0.1.0](https://github.com/Rahulchaube1/warpfabric/releases/tag/v0.1.0) for Linux x86-64 with glibc 2.35 or newer. Choose the wheel for [CPython 3.12](https://github.com/Rahulchaube1/warpfabric/releases/download/v0.1.0/warpfabric-0.1.0-cp312-cp312-manylinux_2_34_x86_64.whl) or [CPython 3.13](https://github.com/Rahulchaube1/warpfabric/releases/download/v0.1.0/warpfabric-0.1.0-cp313-cp313-manylinux_2_34_x86_64.whl), or download the [standalone CLI](https://github.com/Rahulchaube1/warpfabric/releases/download/v0.1.0/warpfabric-cli-linux-x86_64.tar.gz).
+
+In the download directory, verify the files against [SHA256SUMS.txt](https://github.com/Rahulchaube1/warpfabric/releases/download/v0.1.0/SHA256SUMS.txt). To install the matching wheel in an active virtual environment, run
+
+```sh
+sha256sum --check --ignore-missing SHA256SUMS.txt
+python -m pip install --no-index --find-links . warpfabric==0.1.0
+```
+
+For the CLI, extract the archive with `tar -xzf warpfabric-cli-linux-x86_64.tar.gz` and run `./warpfabric --help`.
+
+### Docker
+
+The [Linux x86-64 image](https://github.com/Rahulchaube1/warpfabric/pkgs/container/warpfabric) includes both the Rust CLI and Python 3.12 bindings. The default entry point is the CLI.
+
+```sh
+docker run --rm ghcr.io/rahulchaube1/warpfabric:0.1.0 --version
+docker run --rm --entrypoint python ghcr.io/rahulchaube1/warpfabric:0.1.0 \
+  -c "import warpfabric as wf; print(wf.__version__)"
+```
+
+### Homebrew
+
+The [CLI formula](https://github.com/Rahulchaube1/warpfabric/blob/main/Formula/warpfabric.rb) builds from source. Review the formula before trusting it. On Homebrew versions without a `trust` command, omit the second line.
+
+```sh
+brew tap rahulchaube1/warpfabric https://github.com/Rahulchaube1/warpfabric.git
+brew trust --formula rahulchaube1/warpfabric/warpfabric
+brew install rahulchaube1/warpfabric/warpfabric
+```
+
+### Build from source
+
+Install Git, [stable Rust](https://rustup.rs/) and a C compiler first.
+
+#### Python
 
 Use Python 3.9–3.13. The following commands create a virtual environment on Linux or macOS.
 
@@ -25,7 +63,7 @@ python -m pip install "git+https://github.com/Rahulchaube1/warpfabric.git@v0.1.0
 
 The Python package includes the `warpfabric-py` command for planning and host diagnostics.
 
-### Rust CLI
+#### Rust CLI
 
 Install the standalone CLI for checkpoint inspection, bandwidth analysis and native benchmarks. It also includes the planner and host diagnostics.
 
@@ -58,6 +96,8 @@ The planner uses model presets and a fixed runtime allowance. It reports binary 
 
 `WarpFabricKvConnector` stores blocks of bytes supplied by your inference engine. Each key depends on the tokens in the block and the hash of the previous block. Lookup stops at the first miss.
 
+![Appending two tokens preserves both cached blocks. Editing the third token leaves one match. Editing the first token invalidates the entire prefix.](https://raw.githubusercontent.com/Rahulchaube1/warpfabric/main/assets/prefix-demo.gif)
+
 This example uses two tokens per block and short byte strings in place of model data.
 
 ```python
@@ -78,6 +118,30 @@ assert blocks == [b"first"]
 ```
 
 Use a separate cache for each model and adapter configuration. The prefix key only includes token history. Your application handles tensor serialization and decides when reuse is valid. See the [disk spill example](https://github.com/Rahulchaube1/warpfabric/blob/main/examples/02_tiered_kv_cache_agent.py) for a cache larger than its RAM budget.
+
+## Read a checkpoint selectively
+
+A training checkpoint can contain both model weights and optimizer state. If you only need the weights, filter tensor names before creating the mapped views. This example writes a small file with two tensors, then reads just one.
+
+![Two 16-byte tensors in a Safetensors file. The reader maps layer.weight and skips optimizer.m.](https://raw.githubusercontent.com/Rahulchaube1/warpfabric/main/assets/tensor-views.png)
+
+```python
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from warpfabric import SafetensorsReader, write_safetensors
+
+with TemporaryDirectory() as directory:
+    path = str(Path(directory) / "sample.safetensors")
+    write_safetensors(path, [
+        ("layer.weight", "F32", [2, 2], bytes(16)),
+        ("optimizer.m", "F32", [2, 2], bytes(16)),
+    ])
+    reader = SafetensorsReader(path)
+    views = reader.zero_copy_views(skip_prefixes=["optimizer."])
+    assert set(views) == {"layer.weight"}
+    assert memoryview(views["layer.weight"]).nbytes == 16
+    del views, reader
+```
 
 ## Examples
 
@@ -101,8 +165,38 @@ python -m pytest -q tests/
 
 Run `python benchmarks/run_benchmarks.py` for the Python comparisons or `warpfabric bench` for the native microbenchmarks. The Safetensors comparison times the creation of mapped views and a read of the first and last byte of each selected tensor. The Python baseline copies all selected bytes. To measure end-to-end load time, include the work your application does with those views.
 
-## Project
+## Contribute
 
-Created by [Rahul Chaube](https://github.com/Rahulchaube1). See the [citation metadata](https://github.com/Rahulchaube1/warpfabric/blob/main/CITATION.cff) for research use or [sponsor the project](https://github.com/sponsors/Rahulchaube1).
+**[Star the repository](https://github.com/Rahulchaube1/warpfabric)** to bookmark it and help other developers find it. Use **Watch → Custom → Releases** on GitHub for new version notifications.
+
+| Ways to help | What to include |
+| --- | --- |
+| [Share a benchmark](https://github.com/Rahulchaube1/warpfabric/issues/new?template=benchmark_submission.yml) | Run `warpfabric bench` or the Python benchmark script. Include the raw output, CPU, RAM, storage type, OS and package version. CPU-only results are welcome. |
+| [Report a bug](https://github.com/Rahulchaube1/warpfabric/issues/new?template=bug_report.yml) | Include a minimal example with synthetic data, the result you expected and what happened. Remove private prompts, file paths and credentials. |
+| [Request a feature](https://github.com/Rahulchaube1/warpfabric/issues/new?template=feature_request.yml) | Describe the workload and where it slows down. For a new model preset, link the public model configuration. |
+| [Start a discussion](https://github.com/Rahulchaube1/warpfabric/discussions) | Ask about a design choice or share how you integrated WarpFabric into your application. |
+
+### Send a pull request
+
+1. [Fork WarpFabric](https://github.com/Rahulchaube1/warpfabric/fork), clone your fork and create a branch. Check [open issues](https://github.com/Rahulchaube1/warpfabric/issues) for work already in progress.
+2. Make one focused change. A small example, a regression test or a documented model preset is a good first contribution.
+3. Run the [development checks](#development) and follow the [contribution guide](https://github.com/Rahulchaube1/warpfabric/blob/main/CONTRIBUTING.md). For Rust changes, include `cargo fmt --all -- --check` and Clippy.
+4. [Open a pull request](https://github.com/Rahulchaube1/warpfabric/compare) against `main`. Describe how to reproduce the change and include before-and-after measurements for performance work.
+
+Report security concerns through the [security policy](https://github.com/Rahulchaube1/warpfabric/security/policy).
+
+## Sponsor WarpFabric
+
+Sponsorship supports the maintainer’s work on release testing, documentation and benchmarks across different CPUs, storage devices and GPUs. If your team relies on WarpFabric, a recurring contribution helps cover ongoing maintenance.
+
+[**Sponsor monthly**](https://github.com/sponsors/Rahulchaube1?frequency=recurring) ·
+[**Give once**](https://github.com/sponsors/Rahulchaube1?frequency=one-time) ·
+[**Buy Me a Coffee**](https://buymeacoffee.com/rahulchaube)
+
+Teams with access to hardware can also contribute by running the [benchmark suite](https://github.com/Rahulchaube1/warpfabric/tree/main/benchmarks) and sharing reproducible results. For hardware sponsorship or a research collaboration, [contact Rahul Chaube](https://www.rahulchaube1.com/contact).
+
+## Citation and license
+
+Created by [Rahul Chaube](https://github.com/Rahulchaube1). If you use WarpFabric in a paper, see [CITATION.cff](https://github.com/Rahulchaube1/warpfabric/blob/main/CITATION.cff).
 
 Available under the [MIT License](https://github.com/Rahulchaube1/warpfabric/blob/main/LICENSE-MIT) or [Apache License 2.0](https://github.com/Rahulchaube1/warpfabric/blob/main/LICENSE-APACHE), at your option.
