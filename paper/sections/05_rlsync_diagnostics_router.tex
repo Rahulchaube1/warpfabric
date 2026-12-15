@@ -1,4 +1,5 @@
 \section{Asynchronous RL Rollout Synchronization and Atomic Weight Swapping}
+\sectionmark{Async RL \& Weight Swapping}
 \label{sec:rlsync}
 
 Post-training reasoning and agentic models with Group Relative Policy Optimization (GRPO)~\cite{shao2024deepseekmath} or asynchronous PPO breaks the classical assumption of homogeneous mini-batches. Because long-horizon chain-of-thought (CoT) and tool-use trajectories vary from 500 tokens to 32,768+ tokens, synchronous RL loops force the training fleet to idle until the single longest rollout completes---often leaving 60\%+ of training GPU-hours dark~\cite{sheng2025verl,hu2024openrlhf}. Decoupling rollout generators from learners via an asynchronous queue restores utilization, but introduces two systems hazards: (i)~off-policy gradient instability from stale trajectories, and (ii)~rollout aborts or torn reads during parameter broadcasts. WarpFabric's \texttt{rl\_sync.rs} eliminates both hazards.
@@ -56,6 +57,7 @@ Broadcasting full 70B--671B FP16 checkpoints over NCCL stalls serving engines fo
 
 % ============================================================================
 \section{Hardware-Truth Diagnostics, Flight Recorder, and DualPath Routing}
+\sectionmark{Diagnostics \& DualPath Routing}
 \label{sec:diagnostics}
 
 Even perfectly tuned kernels and pipelines hemorrhage cluster budget when silent hardware degradations or suboptimal request placement go undetected. WarpFabric's final two modules (\texttt{diagnostics.rs} and \texttt{router.rs}) bring sub-millisecond hardware introspection, hang root-causing, and disaggregated P/D routing into the same Rust runtime.

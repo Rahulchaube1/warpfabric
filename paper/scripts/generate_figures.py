@@ -93,13 +93,18 @@ def fig1_seam_tax():
     ax2.fill_between(x, rel_io_compute, color=RUST, alpha=0.10)
     ax2.set_xticks(x)
     ax2.set_xticklabels(gens, fontsize=8.0)
-    ax2.set_ylim(0, 1.15)
+    ax2.set_xlim(-0.28, 3.28)
+    ax2.set_ylim(0, 1.24)
     ax2.set_ylabel("Normalized Ratio (A100 = 1.00)")
     ax2.set_title("(b) Storage-to-FLOP Divergence (14.4x Drop)")
     clean_ax(ax2, "y")
     for xi, yi in zip(x, rel_io_compute):
-        lbl = "1.00x" if xi == 0 else (f"{yi:.2f}x" if xi < 3 else "0.07x (-14.4x)")
-        ax2.annotate(lbl, (xi, yi), textcoords="offset points", xytext=(0, 8), ha="center", fontsize=7.8, fontweight="bold")
+        if xi == 0:
+            ax2.annotate("1.00x", (xi, yi), textcoords="offset points", xytext=(0, 8), ha="center", fontsize=7.8, fontweight="bold")
+        elif xi < 3:
+            ax2.annotate(f"{yi:.2f}x", (xi, yi), textcoords="offset points", xytext=(0, 8), ha="center", fontsize=7.8, fontweight="bold")
+        else:
+            ax2.annotate("0.07x (-14.4x)", (xi, yi), textcoords="offset points", xytext=(4, 10), ha="right", fontsize=7.8, fontweight="bold")
     ax2.legend(frameon=False, loc="upper right")
 
     fig.tight_layout(w_pad=3.4)
@@ -119,18 +124,19 @@ def fig2_safetensors_scaling(data: dict):
     mm_std = [r["wf_mmap"]["std_ms"] for r in rows]
     sp_mm = [r["speedup_mmap"] for r in rows]
 
-    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(8.8, 3.15))
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(8.8, 3.25))
 
     ax1.errorbar(sizes, py_med, yerr=py_std, marker="s", color=SLATE, linewidth=1.7, capsize=3, label="Python Sequential Read")
     ax1.errorbar(sizes, st_med, yerr=st_std, marker="^", color=NAVY, linewidth=1.7, capsize=3, label="WarpFabric Parallel Stream")
     ax1.errorbar(sizes, mm_med, yerr=mm_std, marker="o", color=RUST, linewidth=2.0, capsize=3, label="WarpFabric Zero-Copy mmap")
     ax1.set_yscale("log")
     ax1.set_xticks(sizes)
+    ax1.set_ylim(0.05, 300)
     ax1.set_xlabel("Checkpoint Shard Size (MiB, 25% Optimizer Skipped)")
     ax1.set_ylabel("Median Load Time (ms, log scale)")
     ax1.set_title("(a) End-to-End Selective Load Latency (n=7)")
     clean_ax(ax1, "y")
-    ax1.legend(frameon=True, facecolor="white", edgecolor="#cccccc", loc="upper left")
+    ax1.legend(frameon=True, facecolor="white", edgecolor="#cccccc", fontsize=7.5, loc="center right", bbox_to_anchor=(0.99, 0.38))
 
     x = np.arange(len(sizes))
     bars = ax2.bar(x, sp_mm, width=0.56, color=RUST, edgecolor="#222222", linewidth=0.6, zorder=3)
@@ -157,18 +163,18 @@ def fig3_kv_survival(data: dict):
     p_hit = [c["prefix_hit_pct"] for c in curve]
     m_hit = [c["modular_hit_pct"] for c in curve]
 
-    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(8.8, 3.10), gridspec_kw={"width_ratios": [1.35, 0.85]})
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(8.8, 3.15), gridspec_kw={"width_ratios": [1.35, 0.85]})
 
-    ax1.plot(pos, p_hit, marker="s", color=SLATE, linewidth=1.8, linestyle="--", markersize=4.5, label="Prefix-Chained Hash (hash_prefix_block)")
-    ax1.plot(pos, m_hit, marker="o", color=TEAL, linewidth=2.0, markersize=4.5, label="Modular Segment Hash (hash_modular_segment)")
+    ax1.plot(pos, p_hit, marker="s", color=SLATE, linewidth=1.8, linestyle="--", markersize=4.5, label="Prefix-Chained (hash_prefix_block)")
+    ax1.plot(pos, m_hit, marker="o", color=TEAL, linewidth=2.0, markersize=4.5, label="Modular Segment (hash_modular_segment)")
     ax1.fill_between(pos, p_hit, m_hit, color=TEAL, alpha=0.10, label="Recovered KV Reuse")
     ax1.set_xlabel("Index of Mutated Block (16 x 64-token blocks)")
     ax1.set_ylabel("KV-Cache Block Hit Rate (%)")
-    ax1.set_ylim(-5, 108)
+    ax1.set_ylim(-6, 110)
     ax1.set_xticks(range(0, 16, 2))
     ax1.set_title("(a) Cache Survival Under Single-Token Edit")
     clean_ax(ax1, "y")
-    ax1.legend(frameon=True, facecolor="white", edgecolor="#cccccc", loc="lower right", fontsize=7.6)
+    ax1.legend(frameon=True, facecolor="white", edgecolor="#cccccc", loc="lower right", fontsize=7.0)
 
     # Panel B: Real TieredKvCache RAM hit vs Disk Spill/Promote vs Cold Prefill reference
     tiers = ["Tier-0 RAM\n(DashMap Hit)", "Tier-1 Disk\n(Spill Promote)"]
@@ -204,9 +210,10 @@ def fig4_dualpath_surface(data: dict):
     ax1.plot(dp_ratios, baseline, color="#222222", linewidth=1.4, linestyle="-.", label="Prefill-Only Baseline (25 GB/s)")
     ax1.set_xlabel("Decode-to-Prefill Node Ratio (D / P)")
     ax1.set_ylabel("Effective KV Read BW / Prefill Node (GB/s)")
+    ax1.set_ylim(15, 215)
     ax1.set_title("(a) Pooled Storage Bandwidth vs D/P Ratio")
     clean_ax(ax1, "y")
-    ax1.legend(frameon=True, facecolor="white", edgecolor="#cccccc", fontsize=7.5, loc="upper left")
+    ax1.legend(frameon=True, facecolor="white", edgecolor="#cccccc", fontsize=7.4, loc="upper left")
 
     # Panel B: Eq. 9 Feasibility Region across g/s (Compute/Storage NIC ratio) vs P/D
     g_over_s = np.linspace(2.2, 8.0, 200)
@@ -219,18 +226,13 @@ def fig4_dualpath_surface(data: dict):
     ax2.plot(g_over_s, lower, color=NAVY, linewidth=1.8, label=r"Lower: $s/(g-s)$")
     ax2.plot(g_over_s, upper, color=RUST, linewidth=1.8, label=r"Upper: $\min((g-2s)/s, (g-s)/2s)$")
     ax2.fill_between(g_over_s[valid], lower[valid], upper[valid], color=TEAL, alpha=0.18, label="Bottleneck-Free Eq. 9 Region")
-    # Plot tested WarpFabric DualPath configurations from data
-    for row in data["dualpath_grid"]:
-        ratio_pd = row["p"] / row["d"]
-        # g_over_s = (8 * 50) / 25 = 16 -> show illustrative point at g/s=4.0 for 2x100G/50G
-        pass
     ax2.scatter([4.0, 6.0], [0.5, 0.33], color=TEAL, edgecolor="#111111", s=38, zorder=5, label="Tested Balanced Deployments")
     ax2.set_xlabel("Compute-to-Storage NIC Ratio (g / s)")
     ax2.set_ylabel("Prefill-to-Decode Ratio (P / D)")
-    ax2.set_ylim(0, 3.6)
+    ax2.set_ylim(0, 4.35)
     ax2.set_title("(b) DualPath Eq. 9 Feasible Region")
     clean_ax(ax2, "y")
-    ax2.legend(frameon=True, facecolor="white", edgecolor="#cccccc", fontsize=7.4, loc="upper left")
+    ax2.legend(frameon=True, facecolor="white", edgecolor="#cccccc", fontsize=7.2, loc="upper left")
 
     fig.tight_layout(w_pad=3.4)
     fig.savefig(FIG_DIR / "fig_dualpath_surface.pdf")
@@ -245,7 +247,7 @@ def fig5_ffd_packing(data: dict):
     naive_util = [(r["mean_len"] / 4096.0) * 100.0 for r in rows]
     red = [r["padding_reduction"] for r in rows]
 
-    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(8.8, 3.15))
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(8.8, 3.25))
     x = np.arange(len(names))
     w = 0.35
 
@@ -253,13 +255,13 @@ def fig5_ffd_packing(data: dict):
     b2 = ax1.bar(x + w / 2, ffd_util, width=w, color=NAVY, edgecolor="#222222", linewidth=0.6, label="WarpFabric FFD Pack", zorder=3)
     ax1.set_xticks(x)
     ax1.set_xticklabels(names, fontsize=7.6)
-    ax1.set_ylim(0, 114)
+    ax1.set_ylim(0, 130)
     ax1.set_ylabel("Real Token Utilization (%)")
     ax1.set_title("(a) Token Utilization by Distribution")
     clean_ax(ax1, "y")
-    ax1.legend(frameon=True, facecolor="white", edgecolor="#cccccc", fontsize=7.6, loc="lower right")
+    ax1.legend(frameon=True, facecolor="white", edgecolor="#cccccc", fontsize=7.4, loc="upper center", ncol=2)
     for b, v in zip(b2, ffd_util):
-        ax1.text(b.get_x() + b.get_width() / 2, v + 2.0, f"{v:.1f}%", ha="center", fontsize=7.5, fontweight="bold")
+        ax1.text(b.get_x() + b.get_width() / 2, v + 2.2, f"{v:.1f}%", ha="center", fontsize=7.5, fontweight="bold")
 
     bars = ax2.bar(x, red, width=0.52, color=TEAL, edgecolor="#222222", linewidth=0.6, zorder=3)
     ax2.set_xticks(x)
@@ -281,27 +283,35 @@ def fig6_planner_models(data: dict):
     inf = data["planner_models"]["inference"]
     trn = data["planner_models"]["training"]
 
-    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(8.8, 3.35), gridspec_kw={"width_ratios": [1.3, 1.0]})
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(9.0, 3.60), gridspec_kw={"width_ratios": [1.32, 1.0]})
 
-    m_names = [
-        r["model_name"].replace(" (MLA+MoE)", "\n(MLA)").replace("Qwen3-235B-A22B", "Qwen3-235B\n(MoE)").replace("Mixtral-8x22B", "Mixtral\n8x22B")
-        for r in inf
-    ]
+    # Concise single-line labels with anchored rotation -> zero label collisions
+    short_map = {
+        "Llama-3.1-8B": "Llama-3.1-8B",
+        "Qwen3-32B": "Qwen3-32B",
+        "Llama-3.3-70B": "Llama-3.3-70B",
+        "Mixtral-8x22B": "Mixtral-8x22B",
+        "Qwen3-235B-A22B": "Qwen3-235B",
+        "Llama-3.1-405B": "Llama-3.1-405B",
+        "DeepSeek-V3-671B (MLA+MoE)": "DeepSeek-V3",
+    }
+    m_names = [short_map.get(r["model_name"], r["model_name"]) for r in inf]
     w_gb = np.array([r["weights_gb_per_gpu"] for r in inf])
     kv_gb = np.array([r["kv_cache_gb_per_gpu"] for r in inf])
     ov_gb = np.array([r["runtime_overhead_gb"] + r["activations_gb_per_gpu"] for r in inf])
     x = np.arange(len(m_names))
 
-    ax1.bar(x, w_gb, width=0.58, color=NAVY, edgecolor="#222222", linewidth=0.5, label="Weights", zorder=3)
-    ax1.bar(x, kv_gb, bottom=w_gb, width=0.58, color=RUST, edgecolor="#222222", linewidth=0.5, label="KV Cache", zorder=3)
-    ax1.bar(x, ov_gb, bottom=w_gb + kv_gb, width=0.58, color=LIGHT_GRAY, edgecolor="#222222", linewidth=0.5, label="Runtime + Act.", zorder=3)
+    ax1.bar(x, w_gb, width=0.56, color=NAVY, edgecolor="#222222", linewidth=0.5, label="Weights", zorder=3)
+    ax1.bar(x, kv_gb, bottom=w_gb, width=0.56, color=RUST, edgecolor="#222222", linewidth=0.5, label="KV Cache", zorder=3)
+    ax1.bar(x, ov_gb, bottom=w_gb + kv_gb, width=0.56, color=LIGHT_GRAY, edgecolor="#222222", linewidth=0.5, label="Runtime + Act.", zorder=3)
     ax1.axhline(80.0, color="#222222", linestyle="--", linewidth=0.9, label="80 GiB H100 Cap")
     ax1.set_xticks(x)
-    ax1.set_xticklabels(m_names, fontsize=7.0, rotation=15, ha="right")
+    ax1.set_xticklabels(m_names, fontsize=7.6, rotation=28, ha="right", rotation_mode="anchor")
+    ax1.set_ylim(0, 108)
     ax1.set_ylabel("Per-GPU VRAM Footprint (GiB)")
     ax1.set_title("(a) Inference VRAM Across 7 Presets (warpfabric plan)")
     clean_ax(ax1, "y")
-    ax1.legend(frameon=True, facecolor="white", edgecolor="#cccccc", fontsize=7.1, loc="upper left")
+    ax1.legend(frameon=True, facecolor="white", edgecolor="#cccccc", fontsize=7.1, loc="upper center", ncol=2)
 
     # Panel B: Llama-3.1-8B Training ZeRO-0..3 + Llama-3.3-70B Full vs LoRA-64
     t_labels = ["8B\nZeRO-0", "8B\nZeRO-1", "8B\nZeRO-2", "8B\nZeRO-3", "70B\nZ3 Full", "70B\nLoRA-64"]
@@ -317,7 +327,7 @@ def fig6_planner_models(data: dict):
     ax2.bar(x2, ta, bottom=tw + tg + to, width=0.56, color=LIGHT_GRAY, edgecolor="#222222", linewidth=0.5, label="Act.+Over.", zorder=3)
     ax2.axhline(80.0, color=RUST, linestyle="--", linewidth=0.9)
     ax2.set_xticks(x2)
-    ax2.set_xticklabels(t_labels, fontsize=7.2)
+    ax2.set_xticklabels(t_labels, fontsize=7.4)
     ax2.set_ylabel("Per-GPU VRAM (GiB)")
     ax2.set_title("(b) Training ZeRO Sharding & LoRA")
     clean_ax(ax2, "y")
@@ -431,22 +441,26 @@ def fig9_router_scaling(data: dict):
     us = [r["median_us_per_req"] for r in rows]
     rps = [r["req_per_sec"] / 1000.0 for r in rows]
 
-    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(8.8, 3.05))
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(8.8, 3.15))
+    xi = np.arange(len(workers))
 
-    ax1.plot(workers, us, marker="o", color=NAVY, linewidth=2.0, markersize=5.5, zorder=4)
-    ax1.axvline(128, color=RUST, linestyle="--", linewidth=1.1)
-    ax1.axvspan(0, 128, color=TEAL, alpha=0.07)
-    ax1.text(64, max(us) * 0.90, "Zero-Alloc u128\nStack Bitset Zone", ha="center", fontsize=7.6, color=TEAL, fontweight="bold")
-    ax1.text(192, max(us) * 0.35, "u128 + Overflow\nVec Fallback", ha="center", fontsize=7.5, color=RUST)
+    # Evenly spaced categorical x-axis prevents 8/16 tick collision; labels stay well below curve
+    ax1.plot(xi, us, marker="o", color=NAVY, linewidth=2.0, markersize=5.5, zorder=4)
+    ax1.axvline(4.5, color=RUST, linestyle="--", linewidth=1.1)
+    ax1.axvspan(-0.4, 4.5, color=TEAL, alpha=0.08)
+    ax1.text(2.0, 12.0, "Zero-Alloc u128\nStack Bitset Zone\n(<= 128 workers)", ha="center", va="center", fontsize=7.5, color=TEAL, fontweight="bold")
+    ax1.text(5.5, 12.0, "u128 + Overflow\nVec Fallback\n(> 128 workers)", ha="center", va="center", fontsize=7.4, color=RUST)
+    ax1.set_xticks(xi)
+    ax1.set_xticklabels([str(w) for w in workers])
+    ax1.set_xlim(-0.4, len(workers) - 0.6)
     ax1.set_xlabel("Active Cluster Workers (Prefill + Decode)")
     ax1.set_ylabel("Median Routing Latency (us / req)")
-    ax1.set_xticks(workers)
-    ax1.set_ylim(0, max(us) * 1.18)
+    ax1.set_ylim(0, max(us) * 1.22)
     ax1.set_title("(a) Per-Request Routing Latency vs Cluster Size")
     clean_ax(ax1, "y")
 
-    bars = ax2.bar(np.arange(len(workers)), rps, width=0.58, color=[TEAL if w <= 128 else OCHRE for w in workers], edgecolor="#222222", linewidth=0.6, zorder=3)
-    ax2.set_xticks(np.arange(len(workers)))
+    bars = ax2.bar(xi, rps, width=0.58, color=[TEAL if w <= 128 else OCHRE for w in workers], edgecolor="#222222", linewidth=0.6, zorder=3)
+    ax2.set_xticks(xi)
     ax2.set_xticklabels([str(w) for w in workers])
     ax2.set_xlabel("Active Cluster Workers")
     ax2.set_ylabel("Scheduling Throughput (k req / s)")

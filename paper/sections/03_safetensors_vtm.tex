@@ -54,6 +54,7 @@ WarpFabric supports two complementary consumption modes, both applying prefix ex
 
 % ============================================================================
 \section{Virtual Tensor Memory, Tiered KV-Cache, and DualPath Solver}
+\sectionmark{Virtual Tensor Memory \& DualPath}
 \label{sec:vtm}
 
 Long-context agentic LLM serving introduces three interacting memory and I/O bottlenecks: (1)~external memory fragmentation under dynamic sequence churn; (2)~catastrophic recomputation when hot RAM KV pools overflow or when dynamic prompt prefixes invalidate exact-prefix hash chains; and (3)~storage NIC saturation on prefill nodes in disaggregated clusters. WarpFabric's Virtual Tensor Memory module (\texttt{vtm.rs}) addresses all three within a unified substrate.
@@ -94,26 +95,27 @@ When multi-turn agent working sets exceed host DRAM, dropping evicted KV blocks 
     parr/.style={-{Stealth[length=2.3mm]}, thick, color=wfTeal}
   ]
     % Left: Dual Hashing
-    \node[box, minimum width=3.7cm] (tok) {\textbf{Prompt Token Stream}\\{\scriptsize Blocks $B_0, B_1, \dots, B_{m-1}$}};
-    \node[box, below=7mm of tok, minimum width=3.7cm, fill=wfNavy!5] (h1) {\textbf{Prefix-Chained BLAKE3}\\{\scriptsize $H_i = \mathrm{B3}(\texttt{PRE} \| H_{i-1} \| B_i)$}};
-    \node[box, below=5mm of h1, minimum width=3.7cm, fill=wfTeal!8, draw=wfTeal] (h2) {\textbf{\color{wfTeal}Modular Segment BLAKE3}\\{\scriptsize $M_i = \mathrm{B3}(\texttt{MOD} \| \text{ns} \| B_i)$}};
+    \node[box, minimum width=4.0cm] (tok) {\textbf{Prompt Token Stream}\\{\scriptsize Blocks $B_0, B_1, \dots, B_{m-1}$}};
+    \node[box, below=6mm of tok, minimum width=4.0cm, fill=wfNavy!5] (h1) {\textbf{Prefix-Chained BLAKE3}\\{\scriptsize $H_i = \mathrm{B3}(\texttt{PRE} \| H_{i-1} \| B_i)$}};
+    \node[box, below=5mm of h1, minimum width=4.0cm, fill=wfTeal!8, draw=wfTeal] (h2) {\textbf{\color{wfTeal}Modular Segment BLAKE3}\\{\scriptsize $M_i = \mathrm{B3}(\texttt{MOD} \| \text{ns} \| B_i)$}};
 
-    % Center: Tier 0 RAM
-    \node[tier, right=14mm of h1, yshift=6mm, minimum width=4.6cm] (t0) {\textbf{\color{wfNavy}Tier-0 Hot RAM Pool}\\{\scriptsize \texttt{DashMap<BlockHash, Arc<[u8]>>}}\\{\scriptsize LRU Eviction Queue (\texttt{VecDeque})}\\{\scriptsize \textbf{114\,ns} native / \textbf{0.53\,$\mu$s} Python FFI}};
+    % Center: Tier 0 RAM (aligned vertically with h1/h2 midpoint)
+    \node[tier, right=25mm of h1, yshift=-3mm, minimum width=4.8cm] (t0) {\textbf{\color{wfNavy}Tier-0 Hot RAM Pool}\\{\scriptsize \texttt{DashMap<BlockHash, Arc<[u8]>>}}\\{\scriptsize LRU Eviction Queue (\texttt{VecDeque})}\\{\scriptsize \textbf{114\,ns} native / \textbf{0.53\,$\mu$s} Python FFI}};
 
     % Right: Tier 1 NVMe
-    \node[tier, right=16mm of t0, minimum width=4.4cm, draw=wfOchre] (t1) {\textbf{\color{wfOchre}Tier-1 Warm NVMe / Disk}\\{\scriptsize Content-Addressed \texttt{*.wfkv} Files}\\{\scriptsize Bounded Disk Capacity Budget}\\{\scriptsize \textbf{53.8\,$\mu$s} Read + Promote}};
+    \node[tier, right=18mm of t0, minimum width=4.5cm, draw=wfOchre] (t1) {\textbf{\color{wfOchre}Tier-1 Warm NVMe / Disk}\\{\scriptsize Content-Addressed \texttt{*.wfkv} Files}\\{\scriptsize Bounded Disk Capacity Budget}\\{\scriptsize \textbf{53.8\,$\mu$s} Read + Promote}};
 
-    % Bottom: SlabAllocator
-    \node[draw=wfSlate, thick, rounded corners=2pt, fill=white, minimum width=10.6cm, below=9mm of t0, xshift=3.0cm, align=center, inner sep=6pt] (slab)
-      {\textbf{Zero-Fragmentation \texttt{SlabAllocator} Virtual Page Table}\quad{\scriptsize Virtual Handle $h \mapsto [p_1, p_2, \dots, p_k]$ $\cdot$ 7.54M\,ops/s $\cdot$ 0.0\% External Frag}};
+    % Bottom: SlabAllocator placed strictly BELOW the lowest node (h2)
+    \node[draw=wfSlate, thick, rounded corners=2pt, fill=white, minimum width=11.1cm, anchor=north west, align=center, inner sep=6pt] (slab)
+      at ([yshift=-9mm]h2.south -| t0.west)
+      {\textbf{Zero-Fragmentation \texttt{SlabAllocator} Virtual Page Table}\quad{\scriptsize $h \mapsto [p_1, \dots, p_k]$ $\cdot$ 7.54M\,ops/s $\cdot$ 0.0\% Frag}};
 
     \draw[arr] (tok) -- (h1);
-    \draw[arr] (tok.west) -- ++(-0.35,0) |- (h2.west);
-    \draw[arr] (h1.east) -- node[above, font=\scriptsize]{lookup} (t0.west);
-    \draw[parr] (h2.east) -| ([xshift=-0.8cm]t0.south);
-    \draw[sarr] ([yshift=4pt]t0.east) -- node[above, font=\scriptsize, color=wfRust]{LRU spill} ([yshift=4pt]t1.west);
-    \draw[parr] ([yshift=-4pt]t1.west) -- node[below, font=\scriptsize, color=wfTeal]{hit promote} ([yshift=-4pt]t0.east);
+    \draw[arr] (tok.west) -- ++(-0.4,0) |- (h2.west);
+    \draw[arr] (h1.east) -- node[above=2pt, font=\scriptsize]{prefix key} ([yshift=8pt]t0.west);
+    \draw[parr] (h2.east) -- ++(0.7,0) |- node[pos=0.75, below=2pt, font=\scriptsize, color=wfTeal]{modular key} ([yshift=-10pt]t0.west);
+    \draw[sarr] ([yshift=5pt]t0.east) -- node[above=2pt, font=\scriptsize, color=wfRust]{LRU spill} ([yshift=5pt]t1.west);
+    \draw[parr] ([yshift=-5pt]t1.west) -- node[below=2pt, font=\scriptsize, color=wfTeal]{hit promote} ([yshift=-5pt]t0.east);
     \draw[arr, color=wfSlate] (t0.south) -- (t0.south |- slab.north);
     \draw[arr, color=wfSlate] (t1.south) -- (t1.south |- slab.north);
   \end{tikzpicture}%

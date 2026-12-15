@@ -1,4 +1,5 @@
 \section{End-to-End Integration Blueprints and Production Case Studies}
+\sectionmark{Production Integration Blueprints}
 \label{sec:integrations}
 
 A systems library only delivers value if teams can adopt it incrementally without rewriting training loops or serving stacks from scratch. This section documents four concrete end-to-end integration blueprints demonstrating how WarpFabric's seven modules compose across PyTorch pre-training/SFT, vLLM/SGLang disaggregated serving, asynchronous GRPO post-training, and Slurm/Kubernetes pre-flight cluster governance.
@@ -45,7 +46,7 @@ WarpFabric replaces all three stages in fewer than 25 lines of Python without al
   \label{fig:pack_layout}
 \end{figure}
 
-\begin{lstlisting}[language=Python, caption={Drop-in PyTorch zero-copy checkpoint load and GIL-free FFD packed batching.}]
+\begin{lstlisting}[float=htbp, language=Python, caption={Drop-in PyTorch zero-copy checkpoint load and GIL-free FFD packed batching.}]
 import array
 from warpfabric import SafetensorsReader, WarpDataLoader, pack_sequences_flat
 
@@ -86,23 +87,23 @@ Before provisioning, the SRE executes \texttt{warpfabric dualpath} to verify Equ
     de/.style={draw=wfTeal, thick, rounded corners=2pt, fill=wfTeal!7, align=center, inner sep=6pt, minimum width=3.4cm},
     arr/.style={-{Stealth[length=2.3mm]}, thick}
   ]
-    \node[blk, minimum width=3.3cm] (req) {\textbf{Multi-Turn Agent Request}\\{\scriptsize 32.7K ctx $\cdot$ 98.7\% KV Hit}};
-    \node[blk, right=10mm of req, minimum width=3.9cm, fill=wfPaper] (rtr) {\textbf{\color{wfNavy}PrefixDualPathRouter}\\{\scriptsize \texttt{u128} Bitset $\cdot$ 24.4\,$\mu$s/req}\\{\scriptsize Load + Disk Queue Score}};
+    \node[blk, minimum width=3.2cm] (req) {\textbf{Multi-Turn Agent Request}\\{\scriptsize 32.7K ctx $\cdot$ 98.7\% KV Hit}};
+    \node[blk, right=10mm of req, minimum width=3.8cm, fill=wfPaper] (rtr) {\textbf{\color{wfNavy}PrefixDualPathRouter}\\{\scriptsize \texttt{u128} Bitset $\cdot$ 24.4\,$\mu$s/req}\\{\scriptsize Load + Disk Queue Score}};
 
-    \node[pe, above right=4mm and 13mm of rtr] (pe) {\textbf{\color{wfRust}Prefill Engine (PE)}\\{\scriptsize SNIC ($s=25$\,GB/s)}\\{\scriptsize Prefill + Attention}};
-    \node[de, below right=4mm and 13mm of rtr] (de) {\textbf{\color{wfTeal}Decode Engine (DE)}\\{\scriptsize Idle SNIC ($s=25$\,GB/s)}\\{\scriptsize Token Generation}};
+    \node[pe, above right=5mm and 16mm of rtr] (pe) {\textbf{\color{wfRust}Prefill Engine (PE)}\\{\scriptsize SNIC ($s=25$\,GB/s)}\\{\scriptsize Prefill + Attention}};
+    \node[de, below right=5mm and 16mm of rtr] (de) {\textbf{\color{wfTeal}Decode Engine (DE)}\\{\scriptsize Idle SNIC ($s=25$\,GB/s)}\\{\scriptsize Token Generation}};
 
-    \node[blk, right=15mm of rtr, xshift=4.2cm, minimum width=3.0cm, minimum height=2.6cm] (stor) {\textbf{Shared KV Tier}\\{\scriptsize Tier-0 RAM}\\{\scriptsize Tier-1 NVMe}\\{\scriptsize Distributed FS}};
+    \node[blk, right=34mm of pe, yshift=-14mm, minimum width=3.0cm, minimum height=2.7cm] (stor) {\textbf{Shared KV Tier}\\{\scriptsize Tier-0 RAM}\\{\scriptsize Tier-1 NVMe}\\{\scriptsize Distributed FS}};
 
     \draw[arr, color=wfNavy] (req) -- (rtr);
-    \draw[arr, color=wfRust] (rtr.east) -- node[above left, font=\scriptsize]{dispatch} (pe.west);
-    \draw[arr, color=wfTeal] (rtr.east) -- node[below left, font=\scriptsize]{assign DE} (de.west);
+    \draw[arr, color=wfRust] (rtr.east) -- node[above left, font=\scriptsize, xshift=-2pt]{dispatch} (pe.west);
+    \draw[arr, color=wfTeal] (rtr.east) -- node[below left, font=\scriptsize, xshift=-2pt]{assign DE} (de.west);
 
-    % Path A: Direct PE Read
-    \draw[arr, color=wfRust] (stor.west |- pe.east) -- node[above, font=\scriptsize, color=wfRust]{\texttt{PeDirectRead}} (pe.east);
+    % Path A: Direct PE Read (generous 34mm arrow span)
+    \draw[arr, color=wfRust] (stor.west |- pe.east) -- node[above=2pt, font=\scriptsize, color=wfRust]{\texttt{PeDirectRead}} (pe.east);
     % Path B: DualPath Indirect DE Read + RDMA
-    \draw[arr, color=wfTeal, dashed] (stor.west |- de.east) -- node[below, font=\scriptsize, color=wfTeal]{\texttt{DeIndirectRdmaRead}} (de.east);
-    \draw[arr, color=wfTeal, thick] (de.north) -- node[right, font=\scriptsize, color=wfTeal]{CNIC RDMA} (pe.south);
+    \draw[arr, color=wfTeal, dashed] (stor.west |- de.east) -- node[below=2pt, font=\scriptsize, color=wfTeal]{\texttt{DeIndirectRdmaRead}} (de.east);
+    \draw[arr, color=wfTeal, thick] (de.north) -- node[right=2pt, font=\scriptsize, color=wfTeal]{CNIC RDMA} (pe.south);
   \end{tikzpicture}%
   }
   \caption{\textbf{Disaggregated Prefill/Decode DualPath request and KV-load flow orchestrated by \texttt{PrefixDualPathRouter}.} When Prefill Engine storage NICs saturate under 98.7\% agentic KV reuse, WarpFabric dynamically redirects KV block loads through idle Decode Engine storage NICs and across RDMA compute fabrics.}
@@ -119,39 +120,39 @@ In synchronous GRPO post-training on 8--64 GPUs, trainer ranks sit idle for tens
   \resizebox{\linewidth}{!}{%
   \begin{tikzpicture}[font=\scriptsize]
     % Top: Synchronous GRPO
-    \node[font=\footnotesize\bfseries\color{wfRust}, anchor=west] at (0, 2.55) {(A) Synchronous GRPO (Severe Straggler Idle Wall + Broadcast Pause)};
-    \node[anchor=east, font=\scriptsize\ttfamily] at (-0.1, 2.0) {Rollout GPUs};
-    \node[anchor=east, font=\scriptsize\ttfamily] at (-0.1, 1.35) {Trainer GPUs};
+    \node[font=\footnotesize\bfseries\color{wfRust}, anchor=west] at (0, 2.58) {(A) Synchronous GRPO (Severe Straggler Idle Wall + Broadcast Pause)};
+    \node[anchor=east, font=\scriptsize\ttfamily] at (-0.15, 2.0) {Rollout GPUs};
+    \node[anchor=east, font=\scriptsize\ttfamily] at (-0.15, 1.35) {Trainer GPUs};
 
-    \draw[fill=wfNavy!18, draw=wfNavy] (0, 1.78) rectangle (5.6, 2.22) node[midway]{Batch $k$ Rollouts (gated by 32K tail)};
-    \draw[fill=wfPaper, draw=wfSlate, dashed] (5.6, 1.78) rectangle (8.8, 2.22) node[midway]{\color{wfSlate}Idle (Waiting on Trainer)};
-    \draw[fill=wfRust!22, draw=wfRust] (8.8, 1.78) rectangle (9.8, 2.22) node[midway]{NCCL};
-    \draw[fill=wfNavy!18, draw=wfNavy] (9.8, 1.78) rectangle (13.4, 2.22) node[midway]{Batch $k+1$ Rollouts};
+    \draw[fill=wfNavy!18, draw=wfNavy] (0, 1.78) rectangle (5.8, 2.22) node[midway]{Batch $k$ Rollouts (gated by 32K tail)};
+    \draw[fill=wfPaper, draw=wfSlate, dashed] (5.8, 1.78) rectangle (9.6, 2.22) node[midway]{\color{wfSlate}Idle (Wait on Trainer)};
+    \draw[fill=wfRust!22, draw=wfRust] (9.6, 1.78) rectangle (10.8, 2.22) node[midway]{NCCL};
+    \draw[fill=wfNavy!18, draw=wfNavy] (10.8, 1.78) rectangle (14.6, 2.22) node[midway]{Batch $k+1$ Rollouts};
 
-    \draw[fill=wfPaper, draw=wfSlate, dashed] (0, 1.13) rectangle (5.6, 1.57) node[midway]{\color{wfRust}60\%+ Idle Wall (Blocked on Tail Rollout)};
-    \draw[fill=wfTeal!20, draw=wfTeal] (5.6, 1.13) rectangle (8.8, 1.57) node[midway]{GRPO Step $k$};
-    \draw[fill=wfRust!22, draw=wfRust] (8.8, 1.13) rectangle (9.8, 1.57) node[midway]{Sync};
-    \draw[fill=wfPaper, draw=wfSlate, dashed] (9.8, 1.13) rectangle (13.4, 1.57) node[midway]{\color{wfRust}Idle Again};
+    \draw[fill=wfPaper, draw=wfSlate, dashed] (0, 1.13) rectangle (5.8, 1.57) node[midway]{\color{wfRust}60\%+ Idle Wall (Tail Straggler)};
+    \draw[fill=wfTeal!20, draw=wfTeal] (5.8, 1.13) rectangle (9.6, 1.57) node[midway]{GRPO Step $k$};
+    \draw[fill=wfRust!22, draw=wfRust] (9.6, 1.13) rectangle (10.8, 1.57) node[midway]{Sync};
+    \draw[fill=wfPaper, draw=wfSlate, dashed] (10.8, 1.13) rectangle (14.6, 1.57) node[midway]{\color{wfRust}Idle Again};
 
     % Bottom: WarpFabric Asynchronous GRPO
-    \node[font=\footnotesize\bfseries\color{wfTeal}, anchor=west] at (0, 0.55) {(B) WarpFabric Async GRPO (Per-Token Versions + TIS/OPSM + 4.7\,ms Atomic LoRA Swap)};
-    \node[anchor=east, font=\scriptsize\ttfamily] at (-0.1, 0.0) {Rollout GPUs};
-    \node[anchor=east, font=\scriptsize\ttfamily] at (-0.1, -0.65) {Trainer GPUs};
+    \node[font=\footnotesize\bfseries\color{wfTeal}, anchor=west] at (0, 0.58) {(B) WarpFabric Async GRPO (Per-Token Versions + TIS/OPSM + 4.7\,ms Atomic LoRA Swap)};
+    \node[anchor=east, font=\scriptsize\ttfamily] at (-0.15, 0.0) {Rollout GPUs};
+    \node[anchor=east, font=\scriptsize\ttfamily] at (-0.15, -0.65) {Trainer GPUs};
 
-    \draw[fill=wfNavy!18, draw=wfNavy] (0, -0.22) rectangle (4.2, 0.22) node[midway]{Rollouts ($v_0$)};
-    \draw[fill=wfOchre!35, draw=wfOchre] (4.2, -0.22) rectangle (4.45, 0.22);
-    \draw[fill=wfNavy!26, draw=wfNavy] (4.45, -0.22) rectangle (8.7, 0.22) node[midway]{Continued + New ($v_1$, 0 aborts)};
-    \draw[fill=wfOchre!35, draw=wfOchre] (8.7, -0.22) rectangle (8.95, 0.22);
-    \draw[fill=wfNavy!34, draw=wfNavy] (8.95, -0.22) rectangle (13.4, 0.22) node[midway]{Continuous Rollouts ($v_2$)};
+    \draw[fill=wfNavy!18, draw=wfNavy] (0, -0.22) rectangle (4.5, 0.22) node[midway]{Rollouts ($v_0$)};
+    \draw[fill=wfOchre!35, draw=wfOchre] (4.5, -0.22) rectangle (4.8, 0.22);
+    \draw[fill=wfNavy!26, draw=wfNavy] (4.8, -0.22) rectangle (9.4, 0.22) node[midway]{Continued + New ($v_1$, 0 aborts)};
+    \draw[fill=wfOchre!35, draw=wfOchre] (9.4, -0.22) rectangle (9.7, 0.22);
+    \draw[fill=wfNavy!34, draw=wfNavy] (9.7, -0.22) rectangle (14.6, 0.22) node[midway]{Continuous Rollouts ($v_2$)};
 
-    \draw[fill=wfTeal!20, draw=wfTeal] (1.2, -0.87) rectangle (4.2, -0.43) node[midway]{Step $v_0 \to v_1$ (TIS+OPSM)};
-    \draw[fill=wfTeal!26, draw=wfTeal] (4.45, -0.87) rectangle (8.7, -0.43) node[midway]{Step $v_1 \to v_2$ (TIS+OPSM)};
-    \draw[fill=wfTeal!32, draw=wfTeal] (8.95, -0.87) rectangle (13.4, -0.43) node[midway]{Step $v_2 \to v_3$ (TIS+OPSM)};
+    \draw[fill=wfTeal!20, draw=wfTeal] (0.7, -0.87) rectangle (4.5, -0.43) node[midway]{Step $v_0 \to v_1$ (TIS+OPSM)};
+    \draw[fill=wfTeal!26, draw=wfTeal] (4.8, -0.87) rectangle (9.4, -0.43) node[midway]{Step $v_1 \to v_2$ (TIS+OPSM)};
+    \draw[fill=wfTeal!32, draw=wfTeal] (9.7, -0.87) rectangle (14.6, -0.43) node[midway]{Step $v_2 \to v_3$ (TIS+OPSM)};
 
-    \draw[-{Stealth[length=1.8mm]}, wfOchre, thick] (4.32, -0.43) -- (4.32, -0.22);
-    \draw[-{Stealth[length=1.8mm]}, wfOchre, thick] (8.82, -0.43) -- (8.82, -0.22);
-    \node[font=\tiny\color{wfOchre}, anchor=north] at (4.32, -0.92) {4.7\,ms BLAKE3 LoRA Swap};
-    \node[font=\tiny\color{wfOchre}, anchor=north] at (8.82, -0.92) {29.4\,ns Arc Read};
+    \draw[-{Stealth[length=1.8mm]}, wfOchre, thick] (4.65, -0.43) -- (4.65, -0.22);
+    \draw[-{Stealth[length=1.8mm]}, wfOchre, thick] (9.55, -0.43) -- (9.55, -0.22);
+    \node[font=\tiny\color{wfOchre}, anchor=north] at (4.65, -0.92) {4.7\,ms BLAKE3 LoRA Swap};
+    \node[font=\tiny\color{wfOchre}, anchor=north] at (9.55, -0.92) {29.4\,ns Arc Read};
   \end{tikzpicture}%
   }
   \caption{\textbf{Execution timeline comparing synchronous GRPO against WarpFabric asynchronous post-training.} Rollout engines never abort long CoT trajectories on version transitions because each generated token carries its exact policy version $v_t$, allowing the trainer to apply TIS+OPSM weighting while publishing BLAKE3-verified LoRA deltas in 4.7\,ms.}

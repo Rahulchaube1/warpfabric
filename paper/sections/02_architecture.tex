@@ -1,4 +1,5 @@
 \section{WarpFabric Architecture and Zero-Copy FFI Design}
+\sectionmark{Architecture \& Zero-Copy FFI}
 \label{sec:architecture}
 
 WarpFabric is engineered around three systems invariants: (1)~\emph{zero hot-path Python execution}---all hashing, bin packing, mmap indexing, slab tracking, telemetry correlation, and routing run natively in Rust with the GIL released; (2)~\emph{zero-copy host buffer sharing}---large tensor payloads cross the Rust--Python boundary via CPython's Buffer Protocol or contiguous flat byte slices rather than nested Python object trees or JSON strings; and (3)~\emph{modular single-process composability}---every subsystem operates independently with no mandatory background daemon, broker, or RPC server.
@@ -36,7 +37,7 @@ The repository is organized as a single Cargo workspace (\texttt{resolver = "2"}
       {\textbf{\color{wfTeal}Zero-Copy FFI Boundary}: CPython Buffer Protocol (\texttt{PyBuffer\_FillInfo}) $\cdot$ Flat \texttt{u32} Byte Views $\cdot$ Direct \texttt{PyDict} $\cdot$ \texttt{py.allow\_threads()}};
 
     % Core Subsystems Grid (7 modules in 2 rows + wide router)
-    \node[corebox, below=9mm of ffi, xshift=-4.9cm] (m1) {\textbf{\color{wfRust}1. Safetensors Streamer}\\{\scriptsize \texttt{mmap2} + prefix filter + Rayon}};
+    \node[corebox, below=12mm of ffi, xshift=-4.9cm] (m1) {\textbf{\color{wfRust}1. Safetensors Streamer}\\{\scriptsize \texttt{mmap2} + prefix filter + Rayon}};
     \node[corebox, right=5mm of m1] (m2) {\textbf{\color{wfRust}2. Virtual Tensor Memory}\\{\scriptsize 0\%-frag Slab + RAM/NVMe KV + Eq.\,9}};
     \node[corebox, right=5mm of m2] (m3) {\textbf{\color{wfRust}3. Parallel DataLoader}\\{\scriptsize Prefetch ring + FFD pack + Tokenizer}};
 
@@ -47,13 +48,14 @@ The repository is organized as a single Cargo workspace (\texttt{resolver = "2"}
     \node[corebox, below=5mm of m5, minimum width=13.9cm, align=center] (m7)
       {\textbf{\color{wfRust}7. Zero-Allocation Prefix-Affinity \& DualPath Router}\quad{\scriptsize (\texttt{u128} stack bitset $\cdot$ \texttt{PeDirectRead} vs.\ \texttt{DeIndirectRdmaRead} $\cdot$ 24.4\,$\mu$s/req)}};
 
-    % Core Container Frame
+    % Core Container Frame (label masked cleanly on top border)
     \begin{scope}[on background layer]
-      \node[draw=wfRust, dashed, thick, rounded corners=3pt, fill=wfRust!3, fit=(m1)(m3)(m7), inner sep=8pt, label={[anchor=north east, font=\scriptsize\bfseries\color{wfRust}]north east:warpfabric-core (Memory-Safe, Zero-GIL Rust)}] (coreframe) {};
+      \node[draw=wfRust, dashed, thick, rounded corners=3pt, fill=wfRust!3, fit=(m1)(m3)(m7), inner sep=11pt] (coreframe) {};
     \end{scope}
+    \node[anchor=east, fill=white, inner xsep=4pt, inner ysep=1.5pt, font=\scriptsize\bfseries\color{wfRust}] at ([xshift=-8pt]coreframe.north east) {warpfabric-core (Memory-Safe, Zero-GIL Rust)};
 
     % Bottom Layer: OS & Hardware Substrates
-    \node[infra, below=10mm of m4, yshift=-11mm] (os1) {\textbf{OS Page Cache \& NVMe}\\{\scriptsize \texttt{mmap}, \texttt{*.wfkv} spill store}};
+    \node[infra, below=11mm of m4, yshift=-11mm] (os1) {\textbf{OS Page Cache \& NVMe}\\{\scriptsize \texttt{mmap}, \texttt{*.wfkv} spill store}};
     \node[infra, right=8mm of os1] (os2) {\textbf{Multi-Core Host CPU}\\{\scriptsize Rayon work-stealing + SIMD BLAKE3}};
     \node[infra, right=8mm of os2] (os3) {\textbf{Linux \texttt{sysfs} \& Telemetry}\\{\scriptsize PCIe link widths, IB HCAs, DCGM/NCCL}};
 
@@ -87,30 +89,30 @@ A common pitfall when building Rust extensions for Python via PyO3 is inadverten
   \resizebox{\linewidth}{!}{%
   \begin{tikzpicture}[
     font=\small,
-    box/.style={draw=wfSlate, semithick, rounded corners=2pt, fill=white, align=center, inner sep=5pt, minimum height=0.85cm},
-    good/.style={draw=wfTeal, thick, rounded corners=2pt, fill=wfTeal!8, align=center, inner sep=5pt, minimum height=0.85cm},
-    bad/.style={draw=wfRust, semithick, rounded corners=2pt, fill=wfRust!7, align=center, inner sep=5pt, minimum height=0.85cm},
+    box/.style={draw=wfSlate, semithick, rounded corners=2pt, fill=white, align=center, inner sep=5pt, minimum height=0.88cm},
+    good/.style={draw=wfTeal, thick, rounded corners=2pt, fill=wfTeal!8, align=center, inner sep=5pt, minimum height=0.88cm},
+    bad/.style={draw=wfRust, semithick, rounded corners=2pt, fill=wfRust!7, align=center, inner sep=5pt, minimum height=0.88cm},
     arr/.style={-{Stealth[length=2.2mm]}, thick}
   ]
     % Top path: Traditional Python copy chain
-    \node[font=\footnotesize\bfseries\color{wfRust}, anchor=west] at (0, 2.35) {(A) Traditional Python Sequential Load (3 Copies + Heap Allocation)};
-    \node[box, minimum width=2.4cm, anchor=west] (a1) at (0, 1.55) {\texttt{.safetensors}\\{\scriptsize OS Page Cache}};
-    \node[bad, minimum width=2.8cm, right=8mm of a1] (a2) {\texttt{f.read(e - s)}\\{\scriptsize Kernel $\to$ User Copy}};
-    \node[bad, minimum width=2.9cm, right=8mm of a2] (a3) {\texttt{PyBytes} Heap\\{\scriptsize Full Tensor Allocation}};
-    \node[bad, minimum width=3.1cm, right=8mm of a3] (a4) {PyTorch Tensor\\{\scriptsize \texttt{frombuffer} / Copy}};
-    \draw[arr, color=wfRust] (a1) -- node[above, font=\tiny]{read()} (a2);
-    \draw[arr, color=wfRust] (a2) -- node[above, font=\tiny]{malloc} (a3);
-    \draw[arr, color=wfRust] (a3) -- node[above, font=\tiny]{wrap} (a4);
+    \node[font=\footnotesize\bfseries\color{wfRust}, anchor=west] at (0, 2.40) {(A) Traditional Python Sequential Load (3 Copies + Heap Allocation)};
+    \node[box, minimum width=2.5cm, anchor=west] (a1) at (0, 1.55) {\texttt{.safetensors}\\{\scriptsize OS Page Cache}};
+    \node[bad, minimum width=2.9cm, right=15mm of a1] (a2) {\texttt{f.read(e - s)}\\{\scriptsize Kernel $\to$ User Copy}};
+    \node[bad, minimum width=3.0cm, right=15mm of a2] (a3) {\texttt{PyBytes} Heap\\{\scriptsize Full Tensor Allocation}};
+    \node[bad, minimum width=3.0cm, right=15mm of a3] (a4) {PyTorch Tensor\\{\scriptsize \texttt{frombuffer} / Copy}};
+    \draw[arr, color=wfRust] (a1) -- node[above=2pt, font=\scriptsize]{\texttt{read()}} (a2);
+    \draw[arr, color=wfRust] (a2) -- node[above=2pt, font=\scriptsize]{\texttt{malloc}} (a3);
+    \draw[arr, color=wfRust] (a3) -- node[above=2pt, font=\scriptsize]{wrap} (a4);
 
     % Bottom path: WarpFabric Zero-Copy Buffer Protocol
     \node[font=\footnotesize\bfseries\color{wfTeal}, anchor=west] at (0, 0.45) {(B) WarpFabric Zero-Copy \texttt{MmapTensorView} (0 Bytes Copied, \texttt{Arc}-Pinned)};
-    \node[box, minimum width=2.4cm, anchor=west] (b1) at (0, -0.35) {\texttt{.safetensors}\\{\scriptsize Read-Only \texttt{mmap}}};
-    \node[good, minimum width=3.1cm, right=8mm of b1] (b2) {\texttt{Arc<SafetensorsMmap>}\\{\scriptsize Bounds-Validated Slice}};
-    \node[good, minimum width=3.2cm, right=8mm of b2] (b3) {\texttt{MmapTensorView}\\{\scriptsize \texttt{PyBuffer\_FillInfo} (RO)}};
-    \node[good, minimum width=2.7cm, right=8mm of b3] (b4) {\texttt{memoryview} /\\{\scriptsize \texttt{torch.frombuffer}}};
-    \draw[arr, color=wfTeal] (b1) -- node[above, font=\tiny]{0-copy VA} (b2);
-    \draw[arr, color=wfTeal] (b2) -- node[above, font=\tiny]{\texttt{Arc::clone}} (b3);
-    \draw[arr, color=wfTeal] (b3) -- node[above, font=\tiny]{ptr + len} (b4);
+    \node[box, minimum width=2.5cm, anchor=west] (b1) at (0, -0.40) {\texttt{.safetensors}\\{\scriptsize Read-Only \texttt{mmap}}};
+    \node[good, minimum width=2.9cm, right=15mm of b1] (b2) {\texttt{Arc<SafetensorsMmap>}\\{\scriptsize Bounds-Validated Slice}};
+    \node[good, minimum width=3.0cm, right=15mm of b2] (b3) {\texttt{MmapTensorView}\\{\scriptsize \texttt{PyBuffer\_FillInfo} (RO)}};
+    \node[good, minimum width=3.0cm, right=15mm of b3] (b4) {\texttt{memoryview} /\\{\scriptsize \texttt{torch.frombuffer}}};
+    \draw[arr, color=wfTeal] (b1) -- node[above=2pt, font=\scriptsize]{0-copy VA} (b2);
+    \draw[arr, color=wfTeal] (b2) -- node[above=2pt, font=\scriptsize]{\texttt{Arc::clone}} (b3);
+    \draw[arr, color=wfTeal] (b3) -- node[above=2pt, font=\scriptsize]{ptr + len} (b4);
   \end{tikzpicture}%
   }
   \caption{\textbf{Memory ownership lifecycle of WarpFabric's zero-copy CPython Buffer Protocol views vs.\ traditional Python loading.} Each \texttt{MmapTensorView} holds a strong \texttt{Arc<SafetensorsMmap>} reference, pinning the underlying read-only memory mapping for the exact lifetime of any Python \texttt{memoryview} or \texttt{torch.frombuffer} consumer without copying a single tensor byte.}

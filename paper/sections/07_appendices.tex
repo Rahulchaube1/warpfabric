@@ -40,7 +40,7 @@ WarpFabric exposes a symmetrical, strongly typed API across Rust (\texttt{warpfa
 \subsection{Standalone CLI Subcommands (\texttt{warpfabric-cli})}
 
 The static Rust binary \texttt{warpfabric} (and Python wrapper \texttt{warpfabric-py}) exposes five operational subcommands supporting machine-readable \texttt{--json} output for CI/CD gates:
-\begin{lstlisting}[language=bash, caption={Core CLI commands available after \texttt{cargo install warpfabric-cli} or \texttt{pip install warpfabric}.}]
+\begin{lstlisting}[float=htbp, language=bash, caption={Core CLI commands available after \texttt{cargo install warpfabric-cli} or \texttt{pip install warpfabric}.}]
 # 1. Static pre-flight Zero-OOM inference & training planning
 warpfabric plan --model llama-3.1-8b --gpus 1 --vram 24 --precision bf16 \
   --kv-precision fp16 --seq-len 8192 --batch 4
@@ -59,6 +59,7 @@ warpfabric bench
 \end{lstlisting}
 
 \section{Reproducibility Protocol and Artifact Verification}
+\sectionmark{Reproducibility \& Verification}
 \label{app:repro}
 
 Every figure, table, and benchmark claim in this report is 100\% reproducible from published open-source artifacts.
@@ -96,7 +97,7 @@ Every figure, table, and benchmark claim in this report is 100\% reproducible fr
 
 \subsection{One-Command Reproduction Steps}
 
-\begin{lstlisting}[language=bash, caption={End-to-end verification and paper benchmark reproduction.}]
+\begin{lstlisting}[float=htbp, language=bash, caption={End-to-end verification and paper benchmark reproduction.}]
 git clone https://github.com/Rahulchaube1/warpfabric.git && cd warpfabric
 cargo test --locked -p warpfabric-core -p warpfabric-cli
 cargo clippy -p warpfabric-core -p warpfabric-cli --all-targets -- -D warnings
@@ -111,7 +112,7 @@ python3 paper/scripts/generate_figures.py
 
 \subsection{Raw Native Rust CLI Benchmark Transcript}
 
-\begin{lstlisting}[caption={Unedited output of \texttt{./target/release/warpfabric bench} captured on the evaluation host.}]
+\begin{lstlisting}[float=htbp, caption={Unedited output of \texttt{./target/release/warpfabric bench} captured on the evaluation host.}]
 WarpFabric Native Rust Micro-Benchmarks (Linux x86_64, 2 vCPUs, --release)
 1. SlabAllocator (10k alloc+free churn, 0.0% frag): 2.65 ms (7536042 ops/s)
 2. KV-Cache 64K-token BLAKE3 chain (1,024 blocks) : 1.62 ms | 10,240 zero-copy gets: 1.17 ms
@@ -123,6 +124,7 @@ WarpFabric Native Rust Micro-Benchmarks (Linux x86_64, 2 vCPUs, --release)
 \end{lstlisting}
 
 \section{Frontier Model Preset Parameters and Training Plans}
+\sectionmark{Frontier Model Presets}
 \label{app:presets}
 
 \Cref{tab:model_specs} documents the architectural hyperparameters embedded in \path{ModelSpec::preset} (\path{crates/warpfabric-core/src/planner.rs}), and \Cref{tab:train_plans} reports exact pre-flight training plans across ZeRO stages 0--3 and LoRA rank~64.

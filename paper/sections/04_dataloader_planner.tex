@@ -1,4 +1,5 @@
 \section{GIL-Free DataLoading, Sequence Packing, and Parallel Tokenization}
+\sectionmark{DataLoading, Packing \& Tokenization}
 \label{sec:dataloader}
 
 Host data-ingestion pipelines are the silent killer of training step times whenever token throughput scales past tens of thousands of tokens per second. PyTorch's canonical multi-process \texttt{DataLoader} works around CPython's GIL by forking $W$ worker processes, each inheriting a copy of the parent's Python object graph. As documented in Meta's SPDL study~\cite{meta2025spdl}, CPython's reference-counting writes trigger OS copy-on-write (CoW) page faults across all $W$ workers, inflating host RAM consumption by tens of gigabytes while spending substantial CPU time pickling and unpickling mini-batches across POSIX pipes.
