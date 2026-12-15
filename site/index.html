@@ -1,0 +1,494 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>WarpFabric — Zero-Copy Rust Tensor Fabric, Tiered KV-Cache & Zero-OOM GPU Planner</title>
+  <meta name="description" content="WarpFabric is a memory-safe Rust core with zero-copy Python bindings and standalone CLI for Safetensors streaming, multi-tier KV-caching, GIL-free DataLoading, async RL sync, and Zero-OOM GPU memory planning." />
+  <meta name="keywords" content="WarpFabric, Rust, Python, PyTorch, vLLM, SGLang, KV-cache, Safetensors, DataLoader, Zero-OOM, LLM inference, AI infrastructure, PyO3" />
+  <link rel="canonical" href="https://rahulchaube1.github.io/warpfabric/" />
+
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="WarpFabric — Zero-Copy Rust Tensor Fabric & Zero-OOM GPU Planner" />
+  <meta property="og:description" content="pip install warpfabric · cargo install warpfabric-cli — Zero-copy Safetensors mmap views, tiered RAM/NVMe KV-cache, GIL-free DataLoader, async RL weight sync & GPU memory planner." />
+  <meta property="og:url" content="https://rahulchaube1.github.io/warpfabric/" />
+  <meta property="og:image" content="https://raw.githubusercontent.com/Rahulchaube1/warpfabric/main/assets/warpfabric.png" />
+
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:creator" content="@RahulChaube_" />
+  <meta name="twitter:title" content="WarpFabric — Zero-Copy Rust Tensor Fabric for PyTorch, vLLM & SGLang" />
+  <meta name="twitter:description" content="131.96× faster selective Safetensors mmap views, 92 ns KV-cache hits, GIL-free DataLoader & pre-flight Zero-OOM GPU planner." />
+  <meta name="twitter:image" content="https://raw.githubusercontent.com/Rahulchaube1/warpfabric/main/assets/warpfabric.png" />
+
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "SoftwareSourceCode",
+    "name": "WarpFabric",
+    "version": "0.1.0",
+    "description": "Unified zero-copy Rust tensor fabric, multi-tier KV-cache engine, parallel Safetensors streamer, GIL-free DataLoader, async RL weight sync buffer, and Zero-OOM GPU planner for PyTorch, vLLM, and SGLang.",
+    "url": "https://rahulchaube1.github.io/warpfabric/",
+    "codeRepository": "https://github.com/Rahulchaube1/warpfabric",
+    "license": "https://opensource.org/licenses/MIT",
+    "programmingLanguage": ["Rust", "Python"],
+    "operatingSystem": ["Linux", "macOS", "Windows"],
+    "author": {
+      "@type": "Person",
+      "name": "Rahul Chaube",
+      "url": "https://www.rahulchaube1.com/"
+    }
+  }
+  </script>
+
+  <style>
+    :root {
+      --bg: #0b0f17;
+      --surface: #121826;
+      --surface-2: #182033;
+      --border: #24304a;
+      --text: #e6edf7;
+      --muted: #93a4c3;
+      --accent: #38bdf8;
+      --accent-2: #a78bfa;
+      --green: #34d399;
+      --amber: #fbbf24;
+      --red: #f87171;
+      --radius: 12px;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--sans);
+      line-height: 1.6;
+      -webkit-font-smoothing: antialiased;
+    }
+    a { color: var(--accent); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    .container { max-width: 1080px; margin: 0 auto; padding: 0 24px; }
+    header {
+      position: sticky; top: 0; z-index: 20;
+      background: rgba(11, 15, 23, 0.85);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+    }
+    .nav {
+      display: flex; align-items: center; justify-content: space-between;
+      height: 64px; gap: 16px;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 1.08rem; color: var(--text); }
+    .brand img { height: 28px; width: 28px; border-radius: 6px; }
+    .nav-links { display: flex; gap: 18px; align-items: center; font-size: 0.92rem; flex-wrap: wrap; }
+    .nav-links a { color: var(--muted); }
+    .nav-links a:hover { color: var(--text); text-decoration: none; }
+    .btn {
+      display: inline-flex; align-items: center; gap: 8px;
+      padding: 9px 16px; border-radius: 8px; font-weight: 600; font-size: 0.92rem;
+      border: 1px solid var(--border); background: var(--surface); color: var(--text);
+      cursor: pointer; transition: border-color .15s, transform .15s, background .15s;
+    }
+    .btn:hover { border-color: var(--accent); text-decoration: none; transform: translateY(-1px); }
+    .btn-primary {
+      background: linear-gradient(135deg, #0ea5e9, #6366f1);
+      border-color: transparent; color: #fff;
+    }
+    .btn-primary:hover { filter: brightness(1.08); border-color: transparent; }
+
+    .hero { padding: 64px 0 40px; text-align: center; }
+    .pill {
+      display: inline-flex; align-items: center; gap: 8px;
+      padding: 4px 12px; border-radius: 999px; font-size: 0.82rem; font-weight: 600;
+      background: rgba(56, 189, 248, 0.12); color: var(--accent);
+      border: 1px solid rgba(56, 189, 248, 0.28); margin-bottom: 18px;
+    }
+    h1 {
+      font-size: clamp(2rem, 4.4vw, 3.3rem); line-height: 1.12; margin: 0 auto 16px;
+      max-width: 820px; letter-spacing: -0.025em;
+    }
+    .lead {
+      font-size: 1.12rem; color: var(--muted); max-width: 720px; margin: 0 auto 28px;
+    }
+    .hero-cta { display: flex; justify-content: center; gap: 12px; flex-wrap: wrap; margin-bottom: 32px; }
+    .badges { display: flex; justify-content: center; gap: 10px; flex-wrap: wrap; font-size: 0.84rem; color: var(--muted); }
+    .badge {
+      padding: 4px 10px; border-radius: 6px; background: var(--surface);
+      border: 1px solid var(--border); font-family: var(--mono);
+    }
+
+    section { padding: 40px 0; }
+    h2 { font-size: 1.65rem; letter-spacing: -0.02em; margin: 0 0 8px; }
+    .section-sub { color: var(--muted); margin: 0 0 24px; }
+
+    .card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 22px;
+    }
+    .tabs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 14px; }
+    .tab {
+      background: var(--surface-2); border: 1px solid var(--border); color: var(--muted);
+      padding: 6px 12px; border-radius: 7px; font-size: 0.84rem; font-weight: 600; cursor: pointer;
+    }
+    .tab.active { background: rgba(56, 189, 248, 0.16); color: var(--accent); border-color: var(--accent); }
+    .code-box {
+      position: relative; background: #070a10; border: 1px solid var(--border);
+      border-radius: 8px; padding: 14px 86px 14px 16px; font-family: var(--mono);
+      font-size: 0.88rem; overflow-x: auto; white-space: pre; color: #dbeafe;
+    }
+    .copy-btn {
+      position: absolute; right: 10px; top: 10px;
+      background: var(--surface-2); color: var(--text); border: 1px solid var(--border);
+      border-radius: 6px; padding: 4px 10px; font-size: 0.78rem; cursor: pointer;
+    }
+    .copy-btn:hover { border-color: var(--accent); }
+
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 18px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; }
+
+    .planner-controls { display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 14px; margin-bottom: 20px; }
+    label { display: block; font-size: 0.8rem; color: var(--muted); margin-bottom: 5px; font-weight: 600; }
+    select, input[type="number"] {
+      width: 100%; background: #070a10; color: var(--text); border: 1px solid var(--border);
+      border-radius: 7px; padding: 8px 10px; font-size: 0.92rem;
+    }
+    .meter-wrap { background: #070a10; border: 1px solid var(--border); border-radius: 10px; height: 22px; overflow: hidden; display: flex; margin: 12px 0; }
+    .seg-weights { background: #38bdf8; }
+    .seg-kv { background: #a78bfa; }
+    .seg-over { background: #fbbf24; }
+    .status-ok { color: var(--green); font-weight: 700; }
+    .status-oom { color: var(--red); font-weight: 700; }
+    .legend { display: flex; gap: 18px; flex-wrap: wrap; font-size: 0.86rem; color: var(--muted); margin-bottom: 14px; }
+    .dot { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; }
+
+    table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+    th, td { text-align: left; padding: 11px 12px; border-bottom: 1px solid var(--border); }
+    th { color: var(--muted); font-weight: 600; font-size: 0.82rem; text-transform: uppercase; letter-spacing: 0.04em; }
+    .num { font-family: var(--mono); text-align: right; white-space: nowrap; }
+    .speedup { color: var(--green); font-weight: 700; font-family: var(--mono); text-align: right; }
+
+    .feature h3 { margin: 0 0 6px; font-size: 1.02rem; }
+    .feature p { margin: 0; font-size: 0.9rem; color: var(--muted); }
+
+    footer {
+      border-top: 1px solid var(--border); margin-top: 48px; padding: 32px 0 48px;
+      color: var(--muted); font-size: 0.9rem;
+    }
+    .footer-grid { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 18px; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="container nav">
+      <a class="brand" href="#">
+        <img src="https://raw.githubusercontent.com/Rahulchaube1/warpfabric/main/assets/logo-128.png" alt="WarpFabric logo" />
+        <span>WarpFabric</span>
+      </a>
+      <nav class="nav-links">
+        <a href="#install">Install</a>
+        <a href="#planner">GPU Planner</a>
+        <a href="#benchmarks">Benchmarks</a>
+        <a href="#modules">Modules</a>
+        <a href="https://pypi.org/project/warpfabric/" target="_blank" rel="noopener">PyPI</a>
+        <a href="https://crates.io/crates/warpfabric-cli" target="_blank" rel="noopener">crates.io</a>
+        <a href="https://docs.rs/warpfabric-core" target="_blank" rel="noopener">docs.rs</a>
+        <a class="btn" href="https://github.com/Rahulchaube1/warpfabric" target="_blank" rel="noopener">★ Star on GitHub</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="hero">
+      <div class="pill">v0.1.0 Live on PyPI · crates.io · Docker · Homebrew · Scoop · Nix</div>
+      <h1>Zero-Copy Rust Tensor Fabric &amp; Zero-OOM GPU Planner for AI Systems</h1>
+      <p class="lead">
+        Stop losing GPU wall-clock time in Python glue seams. WarpFabric combines selective Safetensors mmap views,
+        multi-tier RAM↔NVMe KV-caching, a GIL-free DataLoader, async RL weight sync, and static GPU memory planning
+        in one memory-safe Rust core with Python bindings and a standalone CLI.
+      </p>
+      <div class="hero-cta">
+        <a class="btn btn-primary" href="#install">Get Started in 10 Seconds</a>
+        <a class="btn" href="https://github.com/Rahulchaube1/warpfabric" target="_blank" rel="noopener">View Source on GitHub</a>
+        <a class="btn" href="https://github.com/sponsors/Rahulchaube1" target="_blank" rel="noopener">♥ Sponsor Project</a>
+      </div>
+      <div class="badges">
+        <span class="badge">MIT / Apache-2.0</span>
+        <span class="badge">Python 3.9–3.13</span>
+        <span class="badge">Rust 2021</span>
+        <span class="badge">Linux · macOS · Windows</span>
+      </div>
+    </section>
+
+    <section id="install">
+      <h2>Install Anywhere</h2>
+      <p class="section-sub">Prebuilt wheels and standalone binaries published across every major package ecosystem.</p>
+      <div class="card">
+        <div class="tabs" id="install-tabs">
+          <button class="tab active" data-cmd="pip install warpfabric">PyPI (Python)</button>
+          <button class="tab" data-cmd="cargo install warpfabric-cli">crates.io (CLI)</button>
+          <button class="tab" data-cmd="curl -fsSL https://raw.githubusercontent.com/Rahulchaube1/warpfabric/main/install.sh | sh">curl (Linux / macOS)</button>
+          <button class="tab" data-cmd="irm https://raw.githubusercontent.com/Rahulchaube1/warpfabric/main/install.ps1 | iex">PowerShell (Windows)</button>
+          <button class="tab" data-cmd="docker run --rm ghcr.io/rahulchaube1/warpfabric:0.1.0 --version">Docker (GHCR)</button>
+          <button class="tab" data-cmd="brew tap rahulchaube1/warpfabric https://github.com/Rahulchaube1/warpfabric.git&#10;brew install rahulchaube1/warpfabric/warpfabric">Homebrew</button>
+          <button class="tab" data-cmd="scoop install https://raw.githubusercontent.com/Rahulchaube1/warpfabric/main/packaging/scoop/warpfabric.json">Scoop</button>
+          <button class="tab" data-cmd="nix run github:Rahulchaube1/warpfabric -- --version">Nix Flake</button>
+          <button class="tab" data-cmd='warpfabric-core = "0.1.0"'>Rust Library</button>
+        </div>
+        <div class="code-box">
+          <code id="install-code">pip install warpfabric</code>
+          <button class="copy-btn" id="copy-install">Copy</button>
+        </div>
+      </div>
+    </section>
+
+    <section id="planner">
+      <h2>Interactive Zero-OOM GPU Memory Planner</h2>
+      <p class="section-sub">Estimate inference VRAM before allocating a single GPU — identical math to <code>warpfabric plan</code>.</p>
+      <div class="card">
+        <div class="planner-controls">
+          <div>
+            <label for="model">Model Preset</label>
+            <select id="model">
+              <option value="llama-3.1-8b" selected>Llama 3.1 8B (GQA)</option>
+              <option value="llama-3.1-70b">Llama 3.1 70B (GQA)</option>
+              <option value="qwen2.5-72b">Qwen 2.5 72B (GQA)</option>
+              <option value="llama-3.1-405b">Llama 3.1 405B (GQA)</option>
+              <option value="deepseek-v3">DeepSeek-V3 671B (MoE + MLA)</option>
+            </select>
+          </div>
+          <div>
+            <label for="gpus">GPUs</label>
+            <input id="gpus" type="number" min="1" max="128" value="1" />
+          </div>
+          <div>
+            <label for="vram">VRAM / GPU (GiB)</label>
+            <input id="vram" type="number" min="8" max="288" value="24" />
+          </div>
+          <div>
+            <label for="prec">Weight Precision</label>
+            <select id="prec">
+              <option value="bf16" selected>BF16 (2 B)</option>
+              <option value="fp16">FP16 (2 B)</option>
+              <option value="fp8">FP8 (1 B)</option>
+              <option value="int4">INT4 (0.5 B)</option>
+            </select>
+          </div>
+          <div>
+            <label for="kvprec">KV Precision</label>
+            <select id="kvprec">
+              <option value="fp16" selected>FP16 (2 B)</option>
+              <option value="fp8">FP8 (1 B)</option>
+            </select>
+          </div>
+          <div>
+            <label for="seq">Context Length</label>
+            <input id="seq" type="number" min="512" max="131072" step="512" value="8192" />
+          </div>
+          <div>
+            <label for="batch">Batch Size</label>
+            <input id="batch" type="number" min="1" max="256" value="4" />
+          </div>
+        </div>
+
+        <div id="plan-summary" style="font-size:1.05rem; margin-bottom:6px;"></div>
+        <div class="meter-wrap" id="meter">
+          <div class="seg-weights" id="seg-w"></div>
+          <div class="seg-kv" id="seg-k"></div>
+          <div class="seg-over" id="seg-o"></div>
+        </div>
+        <div class="legend" id="plan-legend"></div>
+
+        <div class="code-box">
+          <code id="cli-cmd"></code>
+          <button class="copy-btn" id="copy-cli">Copy CLI</button>
+        </div>
+      </div>
+    </section>
+
+    <section id="benchmarks">
+      <h2>Reproducible Benchmarks</h2>
+      <p class="section-sub">Measured on a modest 2-vCPU Linux VM (Ubuntu 24.04, CPython 3.12, <code>rustc --release</code>). Run <code>warpfabric bench</code> or <code>python benchmarks/run_benchmarks.py</code> on your own machine.</p>
+      <div class="card" style="overflow-x:auto;">
+        <table>
+          <thead>
+            <tr>
+              <th>Workload</th>
+              <th class="num">Pure Python</th>
+              <th class="num">WarpFabric</th>
+              <th class="num">Speedup</th>
+              <th>Why</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>Safetensors Zero-Copy Open &amp; Map</strong> (64 MiB, skip optimizer)</td>
+              <td class="num">33.87 ms</td>
+              <td class="num">0.26 ms</td>
+              <td class="speedup">131.96×</td>
+              <td>Zero-copy <code>mmap</code> + CPython Buffer Protocol (0 bytes copied)</td>
+            </tr>
+            <tr>
+              <td><strong>Batch Tokenization</strong> (2,500 docs, 100% lossless)</td>
+              <td class="num">213.95 ms</td>
+              <td class="num">16.98 ms</td>
+              <td class="speedup">12.60×</td>
+              <td>GIL released + Rayon multi-core native matcher</td>
+            </tr>
+            <tr>
+              <td><strong>Shuffled Binary Shard DataLoader</strong> (32 MiB, batch=64)</td>
+              <td class="num">116.27 ms</td>
+              <td class="num">18.11 ms</td>
+              <td class="speedup">6.42×</td>
+              <td><code>mmap</code> + lock-free prefetch ring, zero <code>fork()</code>/<code>pickle</code></td>
+            </tr>
+            <tr>
+              <td><strong>KV Prefix Block Hashing</strong> (64K tokens → 1,024 blocks)</td>
+              <td class="num">2.26 ms</td>
+              <td class="num">0.61 ms</td>
+              <td class="speedup">3.69×</td>
+              <td>SIMD Rust BLAKE3 over contiguous <code>u32</code> buffer</td>
+            </tr>
+            <tr>
+              <td><strong>FFD Sequence Packing</strong> (5,000 seqs → 987 packs)</td>
+              <td class="num">253.72 ms</td>
+              <td class="num">75.31 ms</td>
+              <td class="speedup">3.37×</td>
+              <td>99.9% token utilization (5.07× less wasted padding)</td>
+            </tr>
+            <tr>
+              <td><strong>SlabAllocator / KV Hit / Atomic LoRA Read</strong> (native Rust)</td>
+              <td class="num">—</td>
+              <td class="num">92 ns / 30 ns</td>
+              <td class="speedup">0% frag</td>
+              <td>7.3M alloc-ops/s, 10.9M KV hits/s, 33.3M atomic reads/s</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="modules">
+      <h2>7 Integrated Rust Core Subsystems</h2>
+      <p class="section-sub">Use any module independently from Python, Rust, or the CLI.</p>
+      <div class="grid-3">
+        <div class="card feature">
+          <h3>1. Zero-Copy Safetensors Streamer</h3>
+          <p><code>mmap</code> + CPython Buffer Protocol views with prefix/suffix filtering to skip optimizer states on load.</p>
+        </div>
+        <div class="card feature">
+          <h3>2. Tiered KV-Cache &amp; Slab Allocator</h3>
+          <p>0%-fragmentation slab allocator, RAM↔NVMe spillover, prefix-chained &amp; modular hashing, and DualPath Eq. 9 solver.</p>
+        </div>
+        <div class="card feature">
+          <h3>3. GIL-Free DataLoader &amp; Packer</h3>
+          <p>Parallel binary shard prefetching without multiprocessing fork/pickle, FFD packing, and lossless tokenization.</p>
+        </div>
+        <div class="card feature">
+          <h3>4. Static Zero-OOM 5D Planner</h3>
+          <p>Pre-flight VRAM sizing across DP/TP/PP/CP/EP for Dense, MoE, GQA, and DeepSeek MLA models.</p>
+        </div>
+        <div class="card feature">
+          <h3>5. Async RL Sync &amp; Atomic LoRA Store</h3>
+          <p>Policy-versioned rollout staleness ring buffer plus BLAKE3-verified 30 ns atomic weight swaps.</p>
+        </div>
+        <div class="card feature">
+          <h3>6. Hardware Doctor &amp; Flight Recorder</h3>
+          <p>Linux PCIe/InfiniBand inspection, SM-active vs engine-active hang detection, and NCCL collective analysis.</p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="container footer-grid">
+      <div>
+        <strong>WarpFabric</strong> · Created by <a href="https://www.rahulchaube1.com/" target="_blank" rel="noopener">Rahul Chaube</a> (<a href="https://everestqai.com/" target="_blank" rel="noopener">EverestQ</a>)<br />
+        Dual-licensed under MIT or Apache-2.0. Machine-readable index: <a href="./llms.txt">llms.txt</a>.
+      </div>
+      <div style="display:flex; gap:14px; flex-wrap:wrap; align-items:center;">
+        <a href="https://github.com/Rahulchaube1/warpfabric" target="_blank" rel="noopener">GitHub</a>
+        <a href="https://x.com/RahulChaube_" target="_blank" rel="noopener">X / Twitter</a>
+        <a href="https://www.linkedin.com/in/rahulchaube1/" target="_blank" rel="noopener">LinkedIn</a>
+        <a href="https://huggingface.co/oncody" target="_blank" rel="noopener">Hugging Face</a>
+        <a href="https://github.com/sponsors/Rahulchaube1" target="_blank" rel="noopener">GitHub Sponsors</a>
+        <a href="https://buymeacoffee.com/rahulchaube" target="_blank" rel="noopener">Buy Me a Coffee</a>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    const tabs = document.querySelectorAll('#install-tabs .tab');
+    const codeEl = document.getElementById('install-code');
+    tabs.forEach(t => t.addEventListener('click', () => {
+      tabs.forEach(x => x.classList.remove('active'));
+      t.classList.add('active');
+      codeEl.textContent = t.dataset.cmd;
+    }));
+    document.getElementById('copy-install').addEventListener('click', () => {
+      navigator.clipboard.writeText(codeEl.textContent);
+      const b = document.getElementById('copy-install');
+      b.textContent = 'Copied!';
+      setTimeout(() => b.textContent = 'Copy', 1400);
+    });
+
+    const MODELS = {
+      'llama-3.1-8b':   { paramsB: 8.03,  kvBytesFp16: 131072 },
+      'llama-3.1-70b':  { paramsB: 70.6,  kvBytesFp16: 327680 },
+      'qwen2.5-72b':    { paramsB: 72.7,  kvBytesFp16: 327680 },
+      'llama-3.1-405b': { paramsB: 405.9, kvBytesFp16: 516096 },
+      'deepseek-v3':    { paramsB: 671.0, kvBytesFp16: 70272  },
+    };
+    const PREC_BYTES = { bf16: 2, fp16: 2, fp8: 1, int4: 0.5 };
+    const GIB = 1024 ** 3;
+
+    function updatePlan() {
+      const mKey = document.getElementById('model').value;
+      const gpus = Math.max(1, parseInt(document.getElementById('gpus').value || '1', 10));
+      const vram = Math.max(8, parseFloat(document.getElementById('vram').value || '24'));
+      const prec = document.getElementById('prec').value;
+      const kvprec = document.getElementById('kvprec').value;
+      const seq = Math.max(128, parseInt(document.getElementById('seq').value || '8192', 10));
+      const batch = Math.max(1, parseInt(document.getElementById('batch').value || '4', 10));
+
+      const m = MODELS[mKey];
+      const weightsGb = (m.paramsB * 1e9 * PREC_BYTES[prec]) / GIB / gpus;
+      const kvScale = kvprec === 'fp8' ? 0.5 : 1.0;
+      const kvGb = (m.kvBytesFp16 * kvScale * seq * batch) / GIB / gpus;
+      const overheadGb = 1.5;
+      const totalGb = weightsGb + kvGb + overheadGb;
+      const utilPct = (totalGb / vram) * 100;
+      const fits = totalGb <= vram;
+
+      document.getElementById('plan-summary').innerHTML = fits
+        ? `<span class="status-ok">FITS</span> — <strong>${totalGb.toFixed(2)} GiB / ${vram.toFixed(0)} GiB</strong> per GPU (${utilPct.toFixed(1)}% utilization, ${(vram - totalGb).toFixed(2)} GiB headroom)`
+        : `<span class="status-oom">WILL OOM</span> — <strong>${totalGb.toFixed(2)} GiB / ${vram.toFixed(0)} GiB</strong> per GPU (exceeds VRAM by ${(totalGb - vram).toFixed(2)} GiB)`;
+
+      const scale = Math.max(vram, totalGb);
+      document.getElementById('seg-w').style.width = `${(weightsGb / scale) * 100}%`;
+      document.getElementById('seg-k').style.width = `${(kvGb / scale) * 100}%`;
+      document.getElementById('seg-o').style.width = `${(overheadGb / scale) * 100}%`;
+
+      document.getElementById('plan-legend').innerHTML = `
+        <span><span class="dot" style="background:#38bdf8"></span>Weights: <strong>${weightsGb.toFixed(2)} GiB</strong></span>
+        <span><span class="dot" style="background:#a78bfa"></span>KV Cache: <strong>${kvGb.toFixed(2)} GiB</strong></span>
+        <span><span class="dot" style="background:#fbbf24"></span>Runtime Overhead: <strong>${overheadGb.toFixed(2)} GiB</strong></span>
+      `;
+      document.getElementById('cli-cmd').textContent =
+        `warpfabric plan --model ${mKey} --gpus ${gpus} --vram ${vram} --precision ${prec} --kv-precision ${kvprec} --seq-len ${seq} --batch ${batch}`;
+    }
+
+    ['model', 'gpus', 'vram', 'prec', 'kvprec', 'seq', 'batch'].forEach(id => {
+      document.getElementById(id).addEventListener('input', updatePlan);
+    });
+    document.getElementById('copy-cli').addEventListener('click', () => {
+      navigator.clipboard.writeText(document.getElementById('cli-cmd').textContent);
+      const b = document.getElementById('copy-cli');
+      b.textContent = 'Copied!';
+      setTimeout(() => b.textContent = 'Copy CLI', 1400);
+    });
+    updatePlan();
+  </script>
+</body>
+</html>

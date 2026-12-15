@@ -1,0 +1,53 @@
+{
+  "@context": "https://w3id.org/codemeta/3.0",
+  "@type": "SoftwareSourceCode",
+  "name": "WarpFabric",
+  "version": "0.1.0",
+  "description": "Unified zero-copy Rust tensor fabric, multi-tier KV-cache engine, parallel Safetensors streamer, GIL-free DataLoader, async RL weight sync buffer, and Zero-OOM GPU planner for PyTorch, vLLM, and SGLang.",
+  "license": [
+    "https://spdx.org/licenses/MIT",
+    "https://spdx.org/licenses/Apache-2.0"
+  ],
+  "codeRepository": "https://github.com/Rahulchaube1/warpfabric",
+  "url": "https://rahulchaube1.github.io/warpfabric/",
+  "issueTracker": "https://github.com/Rahulchaube1/warpfabric/issues",
+  "downloadUrl": "https://github.com/Rahulchaube1/warpfabric/releases/tag/v0.1.0",
+  "datePublished": "2026-12-15",
+  "programmingLanguage": [
+    "Rust",
+    "Python"
+  ],
+  "operatingSystem": [
+    "Linux",
+    "macOS",
+    "Windows"
+  ],
+  "applicationCategory": "Scientific/Engineering :: Artificial Intelligence",
+  "keywords": [
+    "artificial-intelligence",
+    "pytorch",
+    "vllm",
+    "sglang",
+    "kv-cache",
+    "safetensors",
+    "dataloader",
+    "reinforcement-learning",
+    "distributed-training",
+    "rust",
+    "pyo3"
+  ],
+  "author": [
+    {
+      "@type": "Person",
+      "givenName": "Rahul",
+      "familyName": "Chaube",
+      "url": "https://www.rahulchaube1.com/",
+      "affiliation": {
+        "@type": "Organization",
+        "name": "EverestQ",
+        "url": "https://everestqai.com/"
+      }
+    }
+  ],
+  "funding": "https://github.com/sponsors/Rahulchaube1"
+}

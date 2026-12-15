@@ -1,0 +1,29 @@
+# WarpFabric
+
+> Unified zero-copy Rust tensor fabric, multi-tier KV-cache engine, parallel Safetensors streamer, GIL-free DataLoader, async RL weight sync buffer, and Zero-OOM GPU planner for PyTorch, vLLM, and SGLang.
+
+- Repository: https://github.com/Rahulchaube1/warpfabric
+- Documentation Site: https://rahulchaube1.github.io/warpfabric/
+- PyPI: https://pypi.org/project/warpfabric/ (`pip install warpfabric`)
+- crates.io (Core): https://crates.io/crates/warpfabric-core (`warpfabric-core = "0.1.0"`)
+- crates.io (CLI): https://crates.io/crates/warpfabric-cli (`cargo install warpfabric-cli`)
+- Rust API Docs: https://docs.rs/warpfabric-core
+- Docker Image: `ghcr.io/rahulchaube1/warpfabric:0.1.0`
+- License: MIT OR Apache-2.0
+- Author: Rahul Chaube (https://www.rahulchaube1.com/)
+
+## Core Subsystems
+1. **Zero-Copy Safetensors Streamer (`SafetensorsReader`)**: Memory-mapped Buffer Protocol views (`MmapTensorView`) with selective prefix/suffix filtering (skip optimizer states).
+2. **Tiered KV-Cache & Slab Allocator (`WarpFabricKvConnector`, `TieredKvCache`, `SlabAllocator`)**: 0%-fragmentation slab allocator with RAM-to-NVMe spillover, prefix-chained and position-independent modular block hashing, and DeepSeek DualPath bandwidth solver.
+3. **GIL-Free DataLoader & Sequence Packer (`WarpDataLoader`, `pack_sequences`, `WarpTokenizer`)**: Parallel shard prefetching, First-Fit Decreasing sequence packing, and multi-core lossless tokenization.
+4. **Static Zero-OOM 5D Parallelism Planner (`plan_inference`, `plan_training`, `warpfabric plan`)**: Pre-flight VRAM estimation for Dense, MoE, GQA, and DeepSeek MLA models before allocating GPUs.
+5. **Async RL Rollout Buffer & Atomic Weight Store (`AsyncRolloutBuffer`, `AtomicWeightStore`)**: Policy-versioned rollout staleness tracking and BLAKE3-verified atomic LoRA/MoE weight delta swaps.
+6. **Hardware Cluster Doctor & Flight Recorder (`warpfabric doctor`, `FlightRecorder`, `detect_stragglers`)**: Linux PCIe/InfiniBand inspection, SM-active vs engine-active stall detection, and NCCL collective mismatch analysis.
+7. **Prefix + DualPath Request Router (`PrefixDualPathRouter`)**: Zero-allocation bitset prefix affinity routing.
+
+## Key Links
+- README: https://github.com/Rahulchaube1/warpfabric/blob/main/README.md
+- Architecture: https://github.com/Rahulchaube1/warpfabric/blob/main/ARCHITECTURE.md
+- Benchmarks: https://github.com/Rahulchaube1/warpfabric/blob/main/BENCHMARKS.md
+- Research Evidence: https://github.com/Rahulchaube1/warpfabric/blob/main/docs/RESEARCH_EVIDENCE.md
+- Examples: https://github.com/Rahulchaube1/warpfabric/tree/main/examples

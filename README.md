@@ -4,8 +4,10 @@
 
 Use the planner before you allocate a GPU, inspect a Safetensors file without loading every tensor, or add a RAM and disk cache to an existing inference loop. Each component runs in your process. The examples below run on a CPU without model weights.
 
+[Website & Planner](https://rahulchaube1.github.io/warpfabric/) ·
 [PyPI](https://pypi.org/project/warpfabric/) ·
 [crates.io](https://crates.io/crates/warpfabric-cli) ·
+[docs.rs](https://docs.rs/warpfabric-core) ·
 [Examples](https://github.com/Rahulchaube1/warpfabric/tree/main/examples) ·
 [Architecture](https://github.com/Rahulchaube1/warpfabric/blob/main/ARCHITECTURE.md) ·
 [Benchmarks](https://github.com/Rahulchaube1/warpfabric/blob/main/BENCHMARKS.md) ·
@@ -85,6 +87,24 @@ The [CLI formula](https://github.com/Rahulchaube1/warpfabric/blob/main/Formula/w
 brew tap rahulchaube1/warpfabric https://github.com/Rahulchaube1/warpfabric.git
 brew trust --formula rahulchaube1/warpfabric/warpfabric
 brew install rahulchaube1/warpfabric/warpfabric
+```
+
+### Shell & PowerShell installers (SHA-256 verified)
+
+```sh
+# Linux x86-64 / macOS Apple Silicon
+curl -fsSL https://raw.githubusercontent.com/Rahulchaube1/warpfabric/main/install.sh | sh
+```
+
+```powershell
+# Windows x64
+irm https://raw.githubusercontent.com/Rahulchaube1/warpfabric/main/install.ps1 | iex
+```
+
+### Nix Flake
+
+```sh
+nix run github:Rahulchaube1/warpfabric -- --version
 ```
 
 ### Build from source
