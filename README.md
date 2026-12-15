@@ -4,6 +4,8 @@
 
 Use the planner before you allocate a GPU, inspect a Safetensors file without loading every tensor, or add a RAM and disk cache to an existing inference loop. Each component runs in your process. The examples below run on a CPU without model weights.
 
+[PyPI](https://pypi.org/project/warpfabric/) ·
+[crates.io](https://crates.io/crates/warpfabric-cli) ·
 [Examples](https://github.com/Rahulchaube1/warpfabric/tree/main/examples) ·
 [Architecture](https://github.com/Rahulchaube1/warpfabric/blob/main/ARCHITECTURE.md) ·
 [Benchmarks](https://github.com/Rahulchaube1/warpfabric/blob/main/BENCHMARKS.md) ·
@@ -13,6 +15,30 @@ Use the planner before you allocate a GPU, inspect a Safetensors file without lo
 ![Animated comparison of the CLI planner at batch sizes 4, 8 and 6. The estimates are 20.46, 24.46 and 22.46 GiB on a 24 GiB GPU.](https://raw.githubusercontent.com/Rahulchaube1/warpfabric/main/assets/planner-demo.gif)
 
 ## Installation
+
+### Python (PyPI)
+
+Prebuilt wheels are published on [PyPI](https://pypi.org/project/warpfabric/) for Python 3.12 and 3.13 on Linux x86-64 (glibc 2.35+), macOS Apple Silicon and Windows x64, with a source distribution for Python 3.9–3.13.
+
+```sh
+pip install warpfabric
+```
+
+The Python package includes the `warpfabric-py` command for planning and host diagnostics.
+
+### Rust (crates.io)
+
+Install the standalone CLI from [crates.io](https://crates.io/crates/warpfabric-cli):
+
+```sh
+cargo install warpfabric-cli
+```
+
+Or add [`warpfabric-core`](https://crates.io/crates/warpfabric-core) to your project's `Cargo.toml`:
+
+```toml
+warpfabric-core = "0.1.0"
+```
 
 ### Prebuilt binaries
 
