@@ -139,10 +139,14 @@ jobs:
         with:
           path: dist
           merge-multiple: true
+      - name: Select Python distributions only
+        run: |
+          mkdir python-dist
+          cp dist/*.whl dist/warpfabric-[0-9]*.tar.gz python-dist/
       - name: Publish to PyPI via OIDC Trusted Publishing
         uses: pypa/gh-action-pypi-publish@release/v1
         with:
-          packages-dir: dist/
+          packages-dir: python-dist/
           skip-existing: true
 
   publish-crates:

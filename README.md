@@ -14,18 +14,32 @@ Use the planner before you allocate a GPU, inspect a Safetensors file without lo
 
 ## Installation
 
-### Linux binaries
+### Prebuilt binaries
 
-[Download version 0.1.0](https://github.com/Rahulchaube1/warpfabric/releases/tag/v0.1.0) for Linux x86-64 with glibc 2.35 or newer. Choose the wheel for [CPython 3.12](https://github.com/Rahulchaube1/warpfabric/releases/download/v0.1.0/warpfabric-0.1.0-cp312-cp312-manylinux_2_34_x86_64.whl) or [CPython 3.13](https://github.com/Rahulchaube1/warpfabric/releases/download/v0.1.0/warpfabric-0.1.0-cp313-cp313-manylinux_2_34_x86_64.whl), or download the [standalone CLI](https://github.com/Rahulchaube1/warpfabric/releases/download/v0.1.0/warpfabric-cli-linux-x86_64.tar.gz).
+Choose the wheel for your operating system and CPython version. The CLI runs independently of Python. Linux binaries require glibc 2.35 or newer.
 
-In the download directory, verify the files against [SHA256SUMS.txt](https://github.com/Rahulchaube1/warpfabric/releases/download/v0.1.0/SHA256SUMS.txt). To install the matching wheel in an active virtual environment, run
+| Platform | Python 3.12 | Python 3.13 | Standalone CLI |
+| --- | --- | --- | --- |
+| Linux x86-64 | [Wheel](https://github.com/Rahulchaube1/warpfabric/releases/download/v0.1.0/warpfabric-0.1.0-cp312-cp312-manylinux_2_34_x86_64.whl) | [Wheel](https://github.com/Rahulchaube1/warpfabric/releases/download/v0.1.0/warpfabric-0.1.0-cp313-cp313-manylinux_2_34_x86_64.whl) | [tar.gz](https://github.com/Rahulchaube1/warpfabric/releases/download/v0.1.0/warpfabric-cli-linux-x86_64.tar.gz) |
+| macOS Apple Silicon | [Wheel](https://github.com/Rahulchaube1/warpfabric/releases/download/v0.1.0/warpfabric-0.1.0-cp312-cp312-macosx_11_0_arm64.whl) | [Wheel](https://github.com/Rahulchaube1/warpfabric/releases/download/v0.1.0/warpfabric-0.1.0-cp313-cp313-macosx_11_0_arm64.whl) | [tar.gz](https://github.com/Rahulchaube1/warpfabric/releases/download/v0.1.0/warpfabric-cli-macos-arm64.tar.gz) |
+| Windows x64 | [Wheel](https://github.com/Rahulchaube1/warpfabric/releases/download/v0.1.0/warpfabric-0.1.0-cp312-cp312-win_amd64.whl) | [Wheel](https://github.com/Rahulchaube1/warpfabric/releases/download/v0.1.0/warpfabric-0.1.0-cp313-cp313-win_amd64.whl) | [ZIP](https://github.com/Rahulchaube1/warpfabric/releases/download/v0.1.0/warpfabric-cli-windows-x86_64.zip) |
+
+Check your download against the [Linux checksums](https://github.com/Rahulchaube1/warpfabric/releases/download/v0.1.0/SHA256SUMS.txt) or the [macOS and Windows checksums](https://github.com/Rahulchaube1/warpfabric/releases/download/v0.1.0/SHA256SUMS-desktop.txt). On Linux use `sha256sum`, on macOS use `shasum -a 256`, and on Windows use `Get-FileHash`.
+
+To install a wheel, open the download directory in an active virtual environment and run
 
 ```sh
-sha256sum --check --ignore-missing SHA256SUMS.txt
 python -m pip install --no-index --find-links . warpfabric==0.1.0
 ```
 
-For the CLI, extract the archive with `tar -xzf warpfabric-cli-linux-x86_64.tar.gz` and run `./warpfabric --help`.
+For the CLI, extract the archive and run `./warpfabric --help` or `.\warpfabric.exe --help` on Windows.
+
+### Windows with Scoop
+
+```powershell
+scoop install https://raw.githubusercontent.com/Rahulchaube1/warpfabric/main/packaging/scoop/warpfabric.json
+warpfabric --version
+```
 
 ### Docker
 
