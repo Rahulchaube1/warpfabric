@@ -20,7 +20,8 @@ plt.rcParams.update({
     "font.serif": ["DejaVu Serif", "Times New Roman", "Liberation Serif"],
     "mathtext.fontset": "stix",
     "font.size": 9.5,
-    "axes.titlesize": 10.2,
+    "axes.titlesize": 9.3,
+    "axes.titlepad": 7.5,
     "axes.titleweight": "bold",
     "axes.labelsize": 9.2,
     "xtick.labelsize": 8.4,
@@ -59,7 +60,7 @@ def clean_ax(ax, grid_axis="y"):
 
 def fig1_seam_tax():
     """Fig. 2 in paper: Empirical AI Infrastructure Seam Tax synthesized from cited studies."""
-    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(7.6, 2.95), gridspec_kw={"width_ratios": [1.15, 1.0]})
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(8.8, 3.25), gridspec_kw={"width_ratios": [1.15, 1.0]})
 
     # Panel A: Literature-reported overhead / waste percentages across AI pipeline seams
     labels = [
@@ -79,7 +80,7 @@ def fig1_seam_tax():
     ax1.invert_yaxis()
     ax1.set_xlim(0, 114)
     ax1.set_xlabel("Reported Rate / Overhead Share (%)")
-    ax1.set_title("(a) Empirical Seam Bottlenecks in Production Literature")
+    ax1.set_title("(a) Seam Overheads in Production Literature")
     clean_ax(ax1, "x")
     for b, v in zip(bars, vals):
         ax1.text(v + 1.8, b.get_y() + b.get_height() / 2, f"{v:.1f}%", va="center", fontsize=7.8, fontweight="bold")
@@ -94,14 +95,14 @@ def fig1_seam_tax():
     ax2.set_xticklabels(gens, fontsize=8.0)
     ax2.set_ylim(0, 1.15)
     ax2.set_ylabel("Normalized Ratio (A100 = 1.00)")
-    ax2.set_title("(b) Storage-to-FLOP Scaling Divergence (14.4x Drop)")
+    ax2.set_title("(b) Storage-to-FLOP Divergence (14.4x Drop)")
     clean_ax(ax2, "y")
     for xi, yi in zip(x, rel_io_compute):
         lbl = "1.00x" if xi == 0 else (f"{yi:.2f}x" if xi < 3 else "0.07x (-14.4x)")
         ax2.annotate(lbl, (xi, yi), textcoords="offset points", xytext=(0, 8), ha="center", fontsize=7.8, fontweight="bold")
     ax2.legend(frameon=False, loc="upper right")
 
-    fig.tight_layout(w_pad=2.0)
+    fig.tight_layout(w_pad=3.4)
     fig.savefig(FIG_DIR / "fig_seam_tax.pdf")
     plt.close(fig)
 
@@ -118,7 +119,7 @@ def fig2_safetensors_scaling(data: dict):
     mm_std = [r["wf_mmap"]["std_ms"] for r in rows]
     sp_mm = [r["speedup_mmap"] for r in rows]
 
-    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(7.6, 2.85))
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(8.8, 3.15))
 
     ax1.errorbar(sizes, py_med, yerr=py_std, marker="s", color=SLATE, linewidth=1.7, capsize=3, label="Python Sequential Read")
     ax1.errorbar(sizes, st_med, yerr=st_std, marker="^", color=NAVY, linewidth=1.7, capsize=3, label="WarpFabric Parallel Stream")
@@ -143,7 +144,7 @@ def fig2_safetensors_scaling(data: dict):
     for b, sp in zip(bars, sp_mm):
         ax2.text(b.get_x() + b.get_width() / 2, sp + max(sp_mm) * 0.03, f"{sp:.1f}x", ha="center", fontsize=8.0, fontweight="bold")
 
-    fig.tight_layout(w_pad=2.0)
+    fig.tight_layout(w_pad=3.4)
     fig.savefig(FIG_DIR / "fig_safetensors_scaling.pdf")
     plt.close(fig)
 
@@ -156,7 +157,7 @@ def fig3_kv_survival(data: dict):
     p_hit = [c["prefix_hit_pct"] for c in curve]
     m_hit = [c["modular_hit_pct"] for c in curve]
 
-    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(7.6, 2.8), gridspec_kw={"width_ratios": [1.35, 0.85]})
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(8.8, 3.10), gridspec_kw={"width_ratios": [1.35, 0.85]})
 
     ax1.plot(pos, p_hit, marker="s", color=SLATE, linewidth=1.8, linestyle="--", markersize=4.5, label="Prefix-Chained Hash (hash_prefix_block)")
     ax1.plot(pos, m_hit, marker="o", color=TEAL, linewidth=2.0, markersize=4.5, label="Modular Segment Hash (hash_modular_segment)")
@@ -184,14 +185,14 @@ def fig3_kv_survival(data: dict):
     for b, v in zip(bars, lats):
         ax2.text(b.get_x() + b.get_width() / 2, v + max(lats) * 0.04, f"{v:.2f} us", ha="center", fontsize=8.2, fontweight="bold")
 
-    fig.tight_layout(w_pad=2.0)
+    fig.tight_layout(w_pad=3.4)
     fig.savefig(FIG_DIR / "fig_kv_survival.pdf")
     plt.close(fig)
 
 
 def fig4_dualpath_surface(data: dict):
     """DeepSeek DualPath Eq. 9 Analytical Bandwidth Surface & Bottleneck-Free Region."""
-    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(7.6, 2.95))
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(8.8, 3.25))
 
     # Panel A: Effective KV Load Bandwidth vs D/P Ratio for multiple RDMA ceilings
     dp_ratios = np.linspace(0.5, 6.0, 120)
@@ -227,11 +228,11 @@ def fig4_dualpath_surface(data: dict):
     ax2.set_xlabel("Compute-to-Storage NIC Ratio (g / s)")
     ax2.set_ylabel("Prefill-to-Decode Ratio (P / D)")
     ax2.set_ylim(0, 3.6)
-    ax2.set_title("(b) DualPath Eq. 9 Bottleneck-Free Operating Region")
+    ax2.set_title("(b) DualPath Eq. 9 Feasible Region")
     clean_ax(ax2, "y")
     ax2.legend(frameon=True, facecolor="white", edgecolor="#cccccc", fontsize=7.4, loc="upper left")
 
-    fig.tight_layout(w_pad=2.0)
+    fig.tight_layout(w_pad=3.4)
     fig.savefig(FIG_DIR / "fig_dualpath_surface.pdf")
     plt.close(fig)
 
@@ -244,7 +245,7 @@ def fig5_ffd_packing(data: dict):
     naive_util = [(r["mean_len"] / 4096.0) * 100.0 for r in rows]
     red = [r["padding_reduction"] for r in rows]
 
-    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(7.6, 2.85))
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(8.8, 3.15))
     x = np.arange(len(names))
     w = 0.35
 
@@ -254,7 +255,7 @@ def fig5_ffd_packing(data: dict):
     ax1.set_xticklabels(names, fontsize=7.6)
     ax1.set_ylim(0, 114)
     ax1.set_ylabel("Real Token Utilization (%)")
-    ax1.set_title("(a) Token Utilization Across Length Distributions")
+    ax1.set_title("(a) Token Utilization by Distribution")
     clean_ax(ax1, "y")
     ax1.legend(frameon=True, facecolor="white", edgecolor="#cccccc", fontsize=7.6, loc="lower right")
     for b, v in zip(b2, ffd_util):
@@ -265,12 +266,12 @@ def fig5_ffd_packing(data: dict):
     ax2.set_xticklabels(names, fontsize=7.6)
     ax2.set_ylabel("Effective Padding Reduction Factor (x)")
     ax2.set_ylim(0, max(red) * 1.18)
-    ax2.set_title("(b) FLOP Waste Elimination vs Naive Batching")
+    ax2.set_title("(b) Padding Reduction vs Naive Batch")
     clean_ax(ax2, "y")
     for b, v in zip(bars, red):
         ax2.text(b.get_x() + b.get_width() / 2, v + max(red) * 0.03, f"{v:.2f}x", ha="center", fontsize=8.0, fontweight="bold")
 
-    fig.tight_layout(w_pad=2.0)
+    fig.tight_layout(w_pad=3.4)
     fig.savefig(FIG_DIR / "fig_ffd_packing.pdf")
     plt.close(fig)
 
@@ -280,7 +281,7 @@ def fig6_planner_models(data: dict):
     inf = data["planner_models"]["inference"]
     trn = data["planner_models"]["training"]
 
-    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(7.6, 3.05), gridspec_kw={"width_ratios": [1.3, 1.0]})
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(8.8, 3.35), gridspec_kw={"width_ratios": [1.3, 1.0]})
 
     m_names = [
         r["model_name"].replace(" (MLA+MoE)", "\n(MLA)").replace("Qwen3-235B-A22B", "Qwen3-235B\n(MoE)").replace("Mixtral-8x22B", "Mixtral\n8x22B")
@@ -322,14 +323,14 @@ def fig6_planner_models(data: dict):
     clean_ax(ax2, "y")
     ax2.legend(frameon=True, facecolor="white", edgecolor="#cccccc", fontsize=7.0, loc="upper right")
 
-    fig.tight_layout(w_pad=1.8)
+    fig.tight_layout(w_pad=3.4)
     fig.savefig(FIG_DIR / "fig_planner_models.pdf")
     plt.close(fig)
 
 
 def fig7_rl_staleness():
     """Async RL TIS + OPSM Clipped Ratio Dynamics & Atomic Weight Swap Latency."""
-    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(7.6, 2.8))
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(8.8, 3.10))
 
     delta_lp = np.linspace(-2.0, 2.0, 200)
     raw_ratio = np.exp(delta_lp)
@@ -342,7 +343,7 @@ def fig7_rl_staleness():
     ax1.set_ylim(-0.2, 4.2)
     ax1.set_xlabel(r"Log-Probability Drift ($\log \pi_\theta - \log \pi_{\mathrm{old}}$)")
     ax1.set_ylabel("Effective Importance Weight")
-    ax1.set_title("(a) Hybrid TIS + OPSM Off-Policy Gradient Control")
+    ax1.set_title("(a) Hybrid TIS + OPSM Weighting")
     clean_ax(ax1, "y")
     ax1.legend(frameon=True, facecolor="white", edgecolor="#cccccc", fontsize=7.3, loc="upper left")
 
@@ -361,20 +362,20 @@ def fig7_rl_staleness():
     ax2.set_xticklabels(methods, fontsize=7.6)
     ax2.set_ylabel("Latency (us, log scale)")
     ax2.set_ylim(0.01, 2e6)
-    ax2.set_title("(b) Weight Sync vs Consistent Read Latency")
+    ax2.set_title("(b) Weight Sync vs Read Latency")
     clean_ax(ax2, "y")
     ann = ["~250 ms", "5.52 ms", "30 ns"]
     for b, v, a in zip(bars, us_vals, ann):
         ax2.text(b.get_x() + b.get_width() / 2, v * 1.65, a, ha="center", fontsize=8.0, fontweight="bold")
 
-    fig.tight_layout(w_pad=2.0)
+    fig.tight_layout(w_pad=3.4)
     fig.savefig(FIG_DIR / "fig_rl_staleness.pdf")
     plt.close(fig)
 
 
 def fig8_diagnostics_stall():
     """Hardware-Truth Telemetry Diagnostic Plane & 8-Rank Straggler Detection."""
-    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(7.6, 2.85))
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(8.8, 3.15))
 
     # Panel A: SM_ACTIVE vs GR_ENGINE_ACTIVE diagnostic plane
     ax1.axvspan(80, 102, ymin=0.0, ymax=0.15, color=RUST, alpha=0.14)
@@ -418,7 +419,7 @@ def fig8_diagnostics_stall():
     ax2.text(5.15, 71.0, "Z=2.45\n(PCIe x4)", ha="center", fontsize=7.4, color=RUST, fontweight="bold")
     ax2.legend(frameon=True, facecolor="white", edgecolor="#cccccc", fontsize=7.0, loc="upper left")
 
-    fig.tight_layout(w_pad=2.0)
+    fig.tight_layout(w_pad=3.4)
     fig.savefig(FIG_DIR / "fig_diagnostics_stall.pdf")
     plt.close(fig)
 
@@ -430,7 +431,7 @@ def fig9_router_scaling(data: dict):
     us = [r["median_us_per_req"] for r in rows]
     rps = [r["req_per_sec"] / 1000.0 for r in rows]
 
-    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(7.6, 2.75))
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(8.8, 3.05))
 
     ax1.plot(workers, us, marker="o", color=NAVY, linewidth=2.0, markersize=5.5, zorder=4)
     ax1.axvline(128, color=RUST, linestyle="--", linewidth=1.1)
@@ -455,7 +456,7 @@ def fig9_router_scaling(data: dict):
     for b, v in zip(bars, rps):
         ax2.text(b.get_x() + b.get_width() / 2, v + max(rps) * 0.03, f"{v:.1f}k", ha="center", fontsize=7.4, fontweight="bold")
 
-    fig.tight_layout(w_pad=2.0)
+    fig.tight_layout(w_pad=3.4)
     fig.savefig(FIG_DIR / "fig_router_scaling.pdf")
     plt.close(fig)
 
@@ -482,7 +483,7 @@ def fig10_summary_speedups(data: dict):
         h2h["router"]["speedup"],
     ]
 
-    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(7.6, 3.0), gridspec_kw={"width_ratios": [1.35, 0.95]})
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(8.8, 3.30), gridspec_kw={"width_ratios": [1.35, 0.95]})
     y = np.arange(len(names))
     cols = [RUST, NAVY, NAVY, TEAL, TEAL, OCHRE]
     bars = ax1.barh(y, speedups, height=0.60, color=cols, edgecolor="#222222", linewidth=0.6, zorder=3)
@@ -493,7 +494,7 @@ def fig10_summary_speedups(data: dict):
     ax1.axvline(1.0, color="#222222", linestyle="--", linewidth=0.9)
     ax1.set_xlim(0.8, max(speedups) * 2.5)
     ax1.set_xlabel("Measured Speedup over Pure Python (x, log scale)")
-    ax1.set_title("(a) End-to-End Python Binding Speedups (n=7 median)")
+    ax1.set_title("(a) Python Binding Speedups (n=7 Median)")
     clean_ax(ax1, "x")
     for b, sp in zip(bars, speedups):
         ax1.text(sp * 1.12, b.get_y() + b.get_height() / 2, f"{sp:.2f}x", va="center", fontsize=8.0, fontweight="bold")
@@ -514,7 +515,7 @@ def fig10_summary_speedups(data: dict):
     for b, v in zip(b2, ms_vals):
         ax2.text(b.get_x() + b.get_width() / 2, v * 1.35, f"{v:.2f} ms", ha="center", fontsize=7.9, fontweight="bold")
 
-    fig.tight_layout(w_pad=1.8)
+    fig.tight_layout(w_pad=3.4)
     fig.savefig(FIG_DIR / "fig_summary_speedups.pdf")
     plt.close(fig)
 

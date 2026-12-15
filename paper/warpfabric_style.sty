@@ -1,19 +1,19 @@
-% warpfabric_style.sty — Clean Lab Technical Report Styling (arXiv TeX Live 2023/2025 compatible)
+% warpfabric_style.sty — Classic Academic Systems Paper Styling (arXiv TeX Live 2023/2025)
 \NeedsTeXFormat{LaTeX2e}
-\ProvidesPackage{warpfabric_style}[2026/12/15 WarpFabric Technical Report Style]
+\ProvidesPackage{warpfabric_style}[2026/12/15 WarpFabric Academic Paper Style]
 
-% Page geometry
-\RequirePackage[letterpaper, margin=0.96in, headheight=26pt, headsep=14pt, footskip=26pt]{geometry}
-\emergencystretch=1.5em
+% Balanced academic page geometry
+\RequirePackage[letterpaper, margin=1.0in, headheight=20pt, headsep=16pt, footskip=28pt]{geometry}
+\emergencystretch=2em
 
-% Fonts & micro-typography (Palatino text/math + Inconsolata mono)
+% Classic scholarly typography (Palatino serif + Inconsolata mono + microtype)
 \RequirePackage[T1]{fontenc}
 \RequirePackage[utf8]{inputenc}
 \RequirePackage[sc]{mathpazo}
-\RequirePackage[scaled=0.88]{inconsolata}
+\RequirePackage[scaled=0.86]{inconsolata}
 \RequirePackage[protrusion=true, expansion=true]{microtype}
 
-% Core math, tables, graphics, colors
+% Core math, tables, graphics, colors, float discipline, URL breaking
 \RequirePackage{amsmath, amssymb, amsthm}
 \RequirePackage{booktabs, tabularx, multirow, array, longtable}
 \RequirePackage{graphicx}
@@ -22,6 +22,9 @@
 \RequirePackage{subcaption}
 \RequirePackage{enumitem}
 \RequirePackage{float}
+\RequirePackage[section]{placeins}
+\RequirePackage{needspace}
+\RequirePackage{xurl}
 
 % Algorithms & code listings
 \RequirePackage{algorithm}
@@ -32,80 +35,102 @@
 \RequirePackage{tikz}
 \usetikzlibrary{arrows.meta, positioning, shapes.geometric, fit, calc, backgrounds}
 
-% Headers, section headings, callouts, bibliography, links
+% Headers, section headings, TOC, bibliography, links
 \RequirePackage{fancyhdr}
 \RequirePackage{titlesec}
-\RequirePackage[most]{tcolorbox}
+\RequirePackage[titles]{tocloft}
 \RequirePackage[numbers, sort&compress]{natbib}
 \RequirePackage{hyperref}
 \RequirePackage[nameinlink, noabbrev]{cleveref}
 
-% Disciplined publication palette (Oxford Navy, Rust Crimson, Pine Teal, Neutral Slate)
-\definecolor{wfNavy}{HTML}{1B365D}
-\definecolor{wfRust}{HTML}{A63A1F}
-\definecolor{wfTeal}{HTML}{1F6E5C}
-\definecolor{wfOchre}{HTML}{B87A1E}
-\definecolor{wfSlate}{HTML}{4A5568}
-\definecolor{wfPaper}{HTML}{F6F7F9}
-\definecolor{wfRule}{HTML}{CBD5E1}
+% Compact scholarly Table of Contents (fits cleanly on Page 2)
+\setlength{\cftbeforesecskip}{1.4pt}
+\setlength{\cftbeforesubsecskip}{-0.8pt}
+\renewcommand{\cftsecfont}{\bfseries\fontsize{8.2}{9.6}\selectfont\color{wfInk}}
+\renewcommand{\cftsecpagefont}{\bfseries\fontsize{8.2}{9.6}\selectfont\color{wfInk}}
+\renewcommand{\cftsubsecfont}{\fontsize{7.8}{9.1}\selectfont\color{wfSub}}
+\renewcommand{\cftsubsecpagefont}{\fontsize{7.8}{9.1}\selectfont\color{wfSub}}
+\renewcommand{\cftsecleader}{\cftdotfill{\cftdotsep}}
+\renewcommand{\cftdotsep}{2.5}
+
+% Restrained scholarly color palette matching the author's reference style
+\definecolor{wfInk}{HTML}{1A2634}      % Deep academic slate-navy (Title & headings)
+\definecolor{wfSub}{HTML}{4A5B6C}      % Muted slate (Subtitle & running headers)
+\definecolor{wfTeal}{HTML}{0E746C}     % Academic teal (Email, citations & links)
+\definecolor{wfNavy}{HTML}{1B365D}     % Oxford Navy (Diagrams & accents)
+\definecolor{wfRust}{HTML}{A63A1F}     % Rust Crimson (Highlight accents)
+\definecolor{wfOchre}{HTML}{B87A1E}    % Warm Ochre (Diagrams)
+\definecolor{wfSlate}{HTML}{4A5568}    % Neutral Slate
+\definecolor{wfPaper}{HTML}{F7F8FA}    % Subtle light tint (code / diagrams)
+\definecolor{wfRule}{HTML}{CBD5E1}     % Hairline divider rule
 \definecolor{wfCodeBg}{HTML}{F8F9FB}
 
-% Hyperref setup (muted academic links, no garish neon boxes)
+% Hyperref setup
 \hypersetup{
   colorlinks=true,
   linkcolor=wfNavy,
   citecolor=wfTeal,
-  urlcolor=wfRust,
-  pdftitle={WarpFabric: A Unified Zero-Copy Rust Tensor Fabric, Multi-Tier KV-Cache Engine, and Pre-Flight Cluster Planner for Modern AI Systems},
+  urlcolor=wfTeal,
+  pdftitle={WarpFabric: A Unified Zero-Copy Rust Tensor Fabric},
   pdfauthor={Rahul Chaube},
   pdfsubject={Distributed AI Systems, Rust, PyO3, KV-Cache, Safetensors, DataLoader, Async RL},
   bookmarksnumbered=true,
   bookmarksopen=true
 }
 
-% Line spacing & paragraph rhythm
-\linespread{1.07}
+% Clean scholarly spacing & indentation
+\linespread{1.08}
 \setlength{\parindent}{0pt}
 \setlength{\parskip}{5.5pt}
 
-% Section typography (clean numbered headings with subtle bottom rule for top-level sections)
+% Keep floats tight & well-proportioned (no giant sparse float pages)
+\renewcommand{\topfraction}{0.88}
+\renewcommand{\bottomfraction}{0.82}
+\renewcommand{\textfraction}{0.10}
+\renewcommand{\floatpagefraction}{0.75}
+\setlength{\textfloatsep}{14pt plus 3pt minus 3pt}
+\setlength{\floatsep}{12pt plus 2pt minus 2pt}
+\setlength{\intextsep}{12pt plus 2pt minus 2pt}
+
+% Section typography with orphan prevention (\Needspace)
 \titleformat{\section}
-  {\Large\bfseries\color{wfNavy}}
+  {\Needspace{6\baselineskip}\Large\bfseries\color{wfInk}}
   {\thesection}{0.75em}{}
-  [\vspace{2pt}{\color{wfRule}\titlerule[0.6pt]}]
+  [\vspace{2pt}{\color{wfRule}\titlerule[0.5pt]}]
 \titlespacing*{\section}{0pt}{18pt}{8pt}
 
 \titleformat{\subsection}
-  {\large\bfseries\color{black!88}}
+  {\Needspace{5\baselineskip}\large\bfseries\color{wfInk}}
   {\thesubsection}{0.65em}{}
-\titlespacing*{\subsection}{0pt}{13pt}{5pt}
+\titlespacing*{\subsection}{0pt}{14pt}{5pt}
 
 \titleformat{\subsubsection}
-  {\normalsize\bfseries\color{wfSlate}}
+  {\Needspace{4\baselineskip}\normalsize\bfseries\color{wfSub}}
   {\thesubsubsection}{0.55em}{}
-\titlespacing*{\subsubsection}{0pt}{9pt}{3pt}
+\titlespacing*{\subsubsection}{0pt}{10pt}{3pt}
 
-% Captions
+% Captions (centered/justified scholarly style)
 \captionsetup{
   font={small},
-  labelfont={bf, color=wfNavy},
+  labelfont={bf, color=wfInk},
   labelsep=period,
-  skip=7pt
+  skip=7pt,
+  width=0.96\linewidth
 }
 
-% Running headers & footers
+% Running headers & footers (single-line clean academic header)
 \pagestyle{fancy}
 \fancyhf{}
-\fancyhead[L]{\footnotesize\color{wfSlate}\textsc{WarpFabric Technical Report}}
-\fancyhead[R]{\footnotesize\color{wfSlate}\nouppercase{\leftmark}}
-\fancyfoot[C]{\footnotesize\color{wfSlate}\thepage}
+\fancyhead[L]{\footnotesize\color{wfSub}\textsc{WarpFabric: Unified Zero-Copy Rust Tensor Fabric}}
+\fancyhead[R]{\footnotesize\color{wfSub}\nouppercase{\leftmark}}
+\fancyfoot[C]{\footnotesize\color{wfSub}\thepage}
 \renewcommand{\headrulewidth}{0.4pt}
 \renewcommand{\headrule}{\hbox to\headwidth{\color{wfRule}\leaders\hrule height \headrulewidth\hfill}}
 \renewcommand{\footrulewidth}{0pt}
 
 \fancypagestyle{firstpage}{
   \fancyhf{}
-  \fancyfoot[C]{\footnotesize\color{wfSlate}\thepage}
+  \fancyfoot[C]{\footnotesize\color{wfSub}\thepage}
   \renewcommand{\headrulewidth}{0pt}
 }
 
@@ -120,50 +145,39 @@
 \theoremstyle{remark}
 \newtheorem{remark}[theorem]{Remark}
 
-% Clean abstract & engineering note boxes (thin left accent rule, zero AI gradients)
-\newtcolorbox{abstractbox}{
-  colback=wfPaper,
-  colframe=wfRule,
-  boxrule=0.5pt,
-  borderline west={2.2pt}{0pt}{wfNavy},
-  arc=1.5pt,
-  left=10pt, right=10pt, top=7pt, bottom=7pt,
-  fontupper=\footnotesize\linespread{1.04}\selectfont
+% Clean scholarly takeaway callout (subtle hairline rules, no flashy boxes)
+\newenvironment{takeawaybox}[1][Core Thesis]{%
+  \par\vspace{6pt}%
+  \noindent\begin{minipage}{\linewidth}%
+  {\color{wfRule}\hrule height 0.6pt}\vspace{6pt}%
+  \noindent\textbf{\color{wfInk}#1.}\quad\small%
+}{%
+  \par\vspace{5pt}{\color{wfRule}\hrule height 0.6pt}%
+  \end{minipage}\par\vspace{6pt}%
 }
 
-\newtcolorbox{takeawaybox}[1][Design Principle]{
-  colback=wfPaper,
-  colframe=wfRule,
-  boxrule=0.4pt,
-  borderline west={2pt}{0pt}{wfRust},
-  arc=1pt,
-  left=10pt, right=10pt, top=7pt, bottom=7pt,
-  title={\small\bfseries\color{wfRust}#1},
-  coltitle=wfRust,
-  attach title to upper={\quad},
-  fontupper=\small
-}
-
-% Code listings
+% Code listings (non-splitting clean academic frame)
 \lstdefinestyle{wfcode}{
   backgroundcolor=\color{wfCodeBg},
-  frame=single,
+  frame=tb,
   rulecolor=\color{wfRule},
-  framerule=0.5pt,
+  framerule=0.6pt,
   basicstyle=\ttfamily\footnotesize,
   keywordstyle=\bfseries\color{wfNavy},
   commentstyle=\color{wfSlate},
   stringstyle=\color{wfTeal},
   numbers=left,
   numberstyle=\tiny\color{wfSlate},
-  numbersep=7pt,
+  numbersep=8pt,
   breaklines=true,
+  breakatwhitespace=false,
   showstringspaces=false,
   tabsize=4,
-  aboveskip=8pt,
-  belowskip=8pt,
-  xleftmargin=14pt,
-  framexleftmargin=10pt
+  aboveskip=10pt,
+  belowskip=10pt,
+  xleftmargin=16pt,
+  framexleftmargin=12pt,
+  float=htbp
 }
 \lstset{style=wfcode}
 
@@ -174,4 +188,4 @@
 \algrenewcommand\algorithmiccomment[1]{\hfill{\footnotesize\color{wfSlate}// #1}}
 
 % Tighter list spacing
-\setlist{itemsep=2pt, topsep=3pt, parsep=1pt}
+\setlist{itemsep=2.5pt, topsep=3pt, parsep=1pt}

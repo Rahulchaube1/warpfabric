@@ -6,9 +6,10 @@ Model checkpoints in the Hugging Face \texttt{.safetensors} format~\cite{hugging
 \subsection{Strict Header Validation and Predicate Pushdown}
 
 \texttt{SafetensorsMmap::open} maps the checkpoint read-only via \texttt{memmap2::Mmap} and validates every structural invariant prior to exposing any tensor slice. Specifically, the parser enforces:
-\begin{equation}
-  0 < h \le H_{\max}, \qquad 8 + h \le L, \qquad 0 \le s_i \le e_i \le L - (8 + h), \qquad e_i - s_i = \Bigl(\prod_{d \in \mathrm{shape}_i} d\Bigr) \cdot \mathrm{sizeof}(\mathrm{dtype}_i),
-\end{equation}
+\begin{align}
+  0 < h \le H_{\max}, \qquad 8 + h \le L, \qquad 0 \le s_i \le e_i \le L - (8 + h), \\
+  e_i - s_i = \Bigl(\prod_{d \in \mathrm{shape}_i} d\Bigr) \cdot \mathrm{sizeof}(\mathrm{dtype}_i),
+\end{align}
 where $H_{\max} = 100\,\text{MiB}$ guards against header-bomb denial-of-service payloads, $L$ is the file length in bytes, and $[s_i, e_i)$ are the declared byte offsets of tensor $i$. Overflow-checked multiplication (\texttt{saturating\_mul}) prevents crafted shape arrays from bypassing byte-length checks. Supported dtypes span 1-byte (\texttt{BOOL}, \texttt{U8}, \texttt{I8}, \texttt{F8\_E5M2}, \texttt{F8\_E4M3}), 2-byte (\texttt{F16}, \texttt{BF16}, \texttt{I16}, \texttt{U16}), 4-byte (\texttt{F32}, \texttt{I32}, \texttt{U32}), and 8-byte (\texttt{F64}, \texttt{I64}, \texttt{U64}) scalar representations.
 
 WarpFabric supports two complementary consumption modes, both applying prefix exclusion predicates (\texttt{skip\_prefixes}) \emph{strictly on the JSON index} before touching a single payload page:
