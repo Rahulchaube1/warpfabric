@@ -7,7 +7,7 @@ package:
 
 source:
   url: https://github.com/Rahulchaube1/warpfabric/archive/refs/tags/v{{ version }}.tar.gz
-  sha256: REPLACE_WITH_RELEASE_TARBALL_SHA256
+  sha256: d3a3d51b3548f809c6a7505a79825f7d3103dc0396bb3b72734436f9caa6b3c1
 
 build:
   number: 0

@@ -2,12 +2,8 @@
 
 WarpFabric ships with automated CI/CD and packaging manifests for **7 major developer distribution channels**.
 
-## 1. GitHub Releases (Live Automatically)
-- Prebuilt Linux Python `.whl` wheel, static `warpfabric` CLI tarball, and `SHA256SUMS.txt` are published directly to **GitHub Releases** on every `v*` tag via [`.github/workflows/release.yml`](../.github/workflows/release.yml).
-- Anyone can install directly from GitHub Releases without PyPI:
-  ```bash
-  pip install https://github.com/Rahulchaube1/warpfabric/releases/download/v0.1.0/warpfabric-0.1.0-cp312-cp312-manylinux_2_34_x86_64.whl
-  ```
+## 1. GitHub Releases
+Check the [release assets](https://github.com/Rahulchaube1/warpfabric/releases) before linking to a wheel. A Git tag alone only provides source archives. For a Linux build, verify the CLI and wheels and compare each uploaded digest with the release checksums.
 
 ## 2. PyPI (`pip install warpfabric`) — Zero-Secret OIDC Trusted Publishing
 1. Go to [https://pypi.org/manage/account/publishing/](https://pypi.org/manage/account/publishing/) → **Add a new pending publisher**:
@@ -39,8 +35,15 @@ docker build -t ghcr.io/rahulchaube1/warpfabric:0.1.0 .
 docker push ghcr.io/rahulchaube1/warpfabric:0.1.0
 ```
 
-## 5. Homebrew Tap (`brew install rahulchaube1/warpfabric/warpfabric`)
-- Copy [`packaging/homebrew/warpfabric.rb`](../packaging/homebrew/warpfabric.rb) into a public repo `Rahulchaube1/homebrew-warpfabric` under `Formula/warpfabric.rb` and fill in the `sha256` of the `v0.1.0.tar.gz` release tarball.
+## 5. Homebrew
+
+The repository doubles as a custom tap. Update the version and SHA-256 in [the formula](../Formula/warpfabric.rb) for each tagged source archive. Test with a fresh installation.
+
+```sh
+brew tap rahulchaube1/warpfabric https://github.com/Rahulchaube1/warpfabric.git
+brew install rahulchaube1/warpfabric/warpfabric
+brew test rahulchaube1/warpfabric/warpfabric
+```
 
 ## 6. Conda-Forge (`conda install -c conda-forge warpfabric`)
 - Open a PR to [`conda-forge/staged-recipes`](https://github.com/conda-forge/staged-recipes) using [`packaging/conda/meta.yaml`](../packaging/conda/meta.yaml) (adding the release tarball `sha256`).
