@@ -1,0 +1,22 @@
+# Maintainer: Rahul Chaube <https://www.rahulchaube1.com/>
+pkgname=warpfabric-cli-bin
+pkgver=0.1.0
+pkgrel=1
+pkgdesc="Fast single-binary CLI for WarpFabric: Zero-OOM 5D GPU planner, Safetensors inspector, hardware doctor & benchmarks"
+arch=('x86_64')
+url="https://rahulchaube1.github.io/warpfabric/"
+license=('MIT' 'Apache-2.0')
+provides=('warpfabric')
+conflicts=('warpfabric-cli')
+source_x86_64=("warpfabric-cli-${pkgver}-linux-x86_64.tar.gz::https://github.com/Rahulchaube1/warpfabric/releases/download/v${pkgver}/warpfabric-cli-linux-x86_64.tar.gz"
+               "LICENSE-MIT-${pkgver}::https://raw.githubusercontent.com/Rahulchaube1/warpfabric/v${pkgver}/LICENSE-MIT"
+               "LICENSE-APACHE-${pkgver}::https://raw.githubusercontent.com/Rahulchaube1/warpfabric/v${pkgver}/LICENSE-APACHE")
+sha256sums_x86_64=('14d1099c012b4bd2a2b84ecd341b15afce505f95a669dac990635000c5d64891'
+                   'SKIP'
+                   'SKIP')
+
+package() {
+  install -Dm755 "${srcdir}/warpfabric" "${pkgdir}/usr/bin/warpfabric"
+  install -Dm644 "${srcdir}/LICENSE-MIT-${pkgver}" "${pkgdir}/usr/share/licenses/${pkgname}/LICENSE-MIT"
+  install -Dm644 "${srcdir}/LICENSE-APACHE-${pkgver}" "${pkgdir}/usr/share/licenses/${pkgname}/LICENSE-APACHE"
+}

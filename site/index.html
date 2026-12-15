@@ -3,22 +3,27 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>WarpFabric — Zero-Copy Rust Tensor Fabric, Tiered KV-Cache & Zero-OOM GPU Planner</title>
-  <meta name="description" content="WarpFabric is a memory-safe Rust core with zero-copy Python bindings and standalone CLI for Safetensors streaming, multi-tier KV-caching, GIL-free DataLoading, async RL sync, and Zero-OOM GPU memory planning." />
-  <meta name="keywords" content="WarpFabric, Rust, Python, PyTorch, vLLM, SGLang, KV-cache, Safetensors, DataLoader, Zero-OOM, LLM inference, AI infrastructure, PyO3" />
+  <title>WarpFabric — Zero-Copy Rust Tensor Fabric, Tiered KV-Cache &amp; GPU Memory Planner</title>
+  <meta name="description" content="WarpFabric is a memory-safe Rust core with zero-copy Python bindings and standalone CLI for selective Safetensors mmap views, RAM/NVMe KV caching, GIL-free DataLoading, async RL weight sync, and static GPU memory planning." />
+  <meta name="keywords" content="WarpFabric, Rust, Python, PyTorch, vLLM, SGLang, Safetensors, KV-cache, DataLoader, Zero-OOM, DualPath, PyO3, LLM inference" />
   <link rel="canonical" href="https://rahulchaube1.github.io/warpfabric/" />
 
   <meta property="og:type" content="website" />
-  <meta property="og:title" content="WarpFabric — Zero-Copy Rust Tensor Fabric & Zero-OOM GPU Planner" />
-  <meta property="og:description" content="pip install warpfabric · cargo install warpfabric-cli — Zero-copy Safetensors mmap views, tiered RAM/NVMe KV-cache, GIL-free DataLoader, async RL weight sync & GPU memory planner." />
+  <meta property="og:title" content="WarpFabric — Zero-Copy Rust Tensor Fabric &amp; GPU Memory Planner" />
+  <meta property="og:description" content="pip install warpfabric · cargo install warpfabric-cli — Zero-copy Safetensors views, 92 ns KV-cache hits, GIL-free DataLoader, and interactive 5D Zero-OOM planner." />
   <meta property="og:url" content="https://rahulchaube1.github.io/warpfabric/" />
   <meta property="og:image" content="https://raw.githubusercontent.com/Rahulchaube1/warpfabric/main/assets/warpfabric.png" />
 
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:creator" content="@RahulChaube_" />
-  <meta name="twitter:title" content="WarpFabric — Zero-Copy Rust Tensor Fabric for PyTorch, vLLM & SGLang" />
-  <meta name="twitter:description" content="131.96× faster selective Safetensors mmap views, 92 ns KV-cache hits, GIL-free DataLoader & pre-flight Zero-OOM GPU planner." />
+  <meta name="twitter:title" content="WarpFabric — Zero-Copy Rust Tensor Fabric for PyTorch, vLLM &amp; SGLang" />
+  <meta name="twitter:description" content="131.96x faster selective Safetensors mmap views, 92 ns KV-cache hits, DualPath bandwidth solver, and pre-flight Zero-OOM GPU planner." />
   <meta name="twitter:image" content="https://raw.githubusercontent.com/Rahulchaube1/warpfabric/main/assets/warpfabric.png" />
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./styles.css" />
 
   <script type="application/ld+json">
   {
@@ -26,7 +31,7 @@
     "@type": "SoftwareSourceCode",
     "name": "WarpFabric",
     "version": "0.1.0",
-    "description": "Unified zero-copy Rust tensor fabric, multi-tier KV-cache engine, parallel Safetensors streamer, GIL-free DataLoader, async RL weight sync buffer, and Zero-OOM GPU planner for PyTorch, vLLM, and SGLang.",
+    "description": "Zero-copy Rust tensor fabric, multi-tier KV-cache engine, parallel Safetensors streamer, GIL-free DataLoader, async RL sync buffer, and Zero-OOM GPU planner for PyTorch, vLLM, and SGLang.",
     "url": "https://rahulchaube1.github.io/warpfabric/",
     "codeRepository": "https://github.com/Rahulchaube1/warpfabric",
     "license": "https://opensource.org/licenses/MIT",
@@ -39,456 +44,767 @@
     }
   }
   </script>
-
-  <style>
-    :root {
-      --bg: #0b0f17;
-      --surface: #121826;
-      --surface-2: #182033;
-      --border: #24304a;
-      --text: #e6edf7;
-      --muted: #93a4c3;
-      --accent: #38bdf8;
-      --accent-2: #a78bfa;
-      --green: #34d399;
-      --amber: #fbbf24;
-      --red: #f87171;
-      --radius: 12px;
-      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-      --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
-    }
-    * { box-sizing: border-box; }
-    html, body {
-      margin: 0;
-      padding: 0;
-      background: var(--bg);
-      color: var(--text);
-      font-family: var(--sans);
-      line-height: 1.6;
-      -webkit-font-smoothing: antialiased;
-    }
-    a { color: var(--accent); text-decoration: none; }
-    a:hover { text-decoration: underline; }
-    .container { max-width: 1080px; margin: 0 auto; padding: 0 24px; }
-    header {
-      position: sticky; top: 0; z-index: 20;
-      background: rgba(11, 15, 23, 0.85);
-      backdrop-filter: blur(12px);
-      border-bottom: 1px solid var(--border);
-    }
-    .nav {
-      display: flex; align-items: center; justify-content: space-between;
-      height: 64px; gap: 16px;
-    }
-    .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 1.08rem; color: var(--text); }
-    .brand img { height: 28px; width: 28px; border-radius: 6px; }
-    .nav-links { display: flex; gap: 18px; align-items: center; font-size: 0.92rem; flex-wrap: wrap; }
-    .nav-links a { color: var(--muted); }
-    .nav-links a:hover { color: var(--text); text-decoration: none; }
-    .btn {
-      display: inline-flex; align-items: center; gap: 8px;
-      padding: 9px 16px; border-radius: 8px; font-weight: 600; font-size: 0.92rem;
-      border: 1px solid var(--border); background: var(--surface); color: var(--text);
-      cursor: pointer; transition: border-color .15s, transform .15s, background .15s;
-    }
-    .btn:hover { border-color: var(--accent); text-decoration: none; transform: translateY(-1px); }
-    .btn-primary {
-      background: linear-gradient(135deg, #0ea5e9, #6366f1);
-      border-color: transparent; color: #fff;
-    }
-    .btn-primary:hover { filter: brightness(1.08); border-color: transparent; }
-
-    .hero { padding: 64px 0 40px; text-align: center; }
-    .pill {
-      display: inline-flex; align-items: center; gap: 8px;
-      padding: 4px 12px; border-radius: 999px; font-size: 0.82rem; font-weight: 600;
-      background: rgba(56, 189, 248, 0.12); color: var(--accent);
-      border: 1px solid rgba(56, 189, 248, 0.28); margin-bottom: 18px;
-    }
-    h1 {
-      font-size: clamp(2rem, 4.4vw, 3.3rem); line-height: 1.12; margin: 0 auto 16px;
-      max-width: 820px; letter-spacing: -0.025em;
-    }
-    .lead {
-      font-size: 1.12rem; color: var(--muted); max-width: 720px; margin: 0 auto 28px;
-    }
-    .hero-cta { display: flex; justify-content: center; gap: 12px; flex-wrap: wrap; margin-bottom: 32px; }
-    .badges { display: flex; justify-content: center; gap: 10px; flex-wrap: wrap; font-size: 0.84rem; color: var(--muted); }
-    .badge {
-      padding: 4px 10px; border-radius: 6px; background: var(--surface);
-      border: 1px solid var(--border); font-family: var(--mono);
-    }
-
-    section { padding: 40px 0; }
-    h2 { font-size: 1.65rem; letter-spacing: -0.02em; margin: 0 0 8px; }
-    .section-sub { color: var(--muted); margin: 0 0 24px; }
-
-    .card {
-      background: var(--surface); border: 1px solid var(--border);
-      border-radius: var(--radius); padding: 22px;
-    }
-    .tabs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 14px; }
-    .tab {
-      background: var(--surface-2); border: 1px solid var(--border); color: var(--muted);
-      padding: 6px 12px; border-radius: 7px; font-size: 0.84rem; font-weight: 600; cursor: pointer;
-    }
-    .tab.active { background: rgba(56, 189, 248, 0.16); color: var(--accent); border-color: var(--accent); }
-    .code-box {
-      position: relative; background: #070a10; border: 1px solid var(--border);
-      border-radius: 8px; padding: 14px 86px 14px 16px; font-family: var(--mono);
-      font-size: 0.88rem; overflow-x: auto; white-space: pre; color: #dbeafe;
-    }
-    .copy-btn {
-      position: absolute; right: 10px; top: 10px;
-      background: var(--surface-2); color: var(--text); border: 1px solid var(--border);
-      border-radius: 6px; padding: 4px 10px; font-size: 0.78rem; cursor: pointer;
-    }
-    .copy-btn:hover { border-color: var(--accent); }
-
-    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 18px; }
-    .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; }
-
-    .planner-controls { display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 14px; margin-bottom: 20px; }
-    label { display: block; font-size: 0.8rem; color: var(--muted); margin-bottom: 5px; font-weight: 600; }
-    select, input[type="number"] {
-      width: 100%; background: #070a10; color: var(--text); border: 1px solid var(--border);
-      border-radius: 7px; padding: 8px 10px; font-size: 0.92rem;
-    }
-    .meter-wrap { background: #070a10; border: 1px solid var(--border); border-radius: 10px; height: 22px; overflow: hidden; display: flex; margin: 12px 0; }
-    .seg-weights { background: #38bdf8; }
-    .seg-kv { background: #a78bfa; }
-    .seg-over { background: #fbbf24; }
-    .status-ok { color: var(--green); font-weight: 700; }
-    .status-oom { color: var(--red); font-weight: 700; }
-    .legend { display: flex; gap: 18px; flex-wrap: wrap; font-size: 0.86rem; color: var(--muted); margin-bottom: 14px; }
-    .dot { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; }
-
-    table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
-    th, td { text-align: left; padding: 11px 12px; border-bottom: 1px solid var(--border); }
-    th { color: var(--muted); font-weight: 600; font-size: 0.82rem; text-transform: uppercase; letter-spacing: 0.04em; }
-    .num { font-family: var(--mono); text-align: right; white-space: nowrap; }
-    .speedup { color: var(--green); font-weight: 700; font-family: var(--mono); text-align: right; }
-
-    .feature h3 { margin: 0 0 6px; font-size: 1.02rem; }
-    .feature p { margin: 0; font-size: 0.9rem; color: var(--muted); }
-
-    footer {
-      border-top: 1px solid var(--border); margin-top: 48px; padding: 32px 0 48px;
-      color: var(--muted); font-size: 0.9rem;
-    }
-    .footer-grid { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 18px; }
-  </style>
 </head>
 <body>
-  <header>
-    <div class="container nav">
-      <a class="brand" href="#">
-        <img src="https://raw.githubusercontent.com/Rahulchaube1/warpfabric/main/assets/logo-128.png" alt="WarpFabric logo" />
-        <span>WarpFabric</span>
+
+  <header class="topbar">
+    <div class="wrap topbar-inner">
+      <a class="wordmark" href="#">
+        <span class="wordmark-name">WarpFabric</span>
+        <span class="wordmark-ver">v0.1.0</span>
       </a>
-      <nav class="nav-links">
-        <a href="#install">Install</a>
-        <a href="#planner">GPU Planner</a>
+      <nav class="nav" aria-label="Primary">
+        <a href="#workbench">Workbench</a>
+        <a href="#architecture">Architecture</a>
         <a href="#benchmarks">Benchmarks</a>
-        <a href="#modules">Modules</a>
-        <a href="https://pypi.org/project/warpfabric/" target="_blank" rel="noopener">PyPI</a>
-        <a href="https://crates.io/crates/warpfabric-cli" target="_blank" rel="noopener">crates.io</a>
+        <a href="#examples">Examples</a>
+        <a href="#install">Distributions</a>
         <a href="https://docs.rs/warpfabric-core" target="_blank" rel="noopener">docs.rs</a>
-        <a class="btn" href="https://github.com/Rahulchaube1/warpfabric" target="_blank" rel="noopener">★ Star on GitHub</a>
       </nav>
+      <div class="nav-actions">
+        <button class="btn-ghost" id="theme-toggle" type="button" title="Switch color scheme">Ink</button>
+        <a class="btn btn-accent" href="https://github.com/Rahulchaube1/warpfabric" target="_blank" rel="noopener">GitHub</a>
+      </div>
     </div>
   </header>
 
-  <main class="container">
+  <main>
+    <!-- Asymmetric Editorial Hero -->
     <section class="hero">
-      <div class="pill">v0.1.0 Live on PyPI · crates.io · Docker · Homebrew · Scoop · Nix</div>
-      <h1>Zero-Copy Rust Tensor Fabric &amp; Zero-OOM GPU Planner for AI Systems</h1>
-      <p class="lead">
-        Stop losing GPU wall-clock time in Python glue seams. WarpFabric combines selective Safetensors mmap views,
-        multi-tier RAM↔NVMe KV-caching, a GIL-free DataLoader, async RL weight sync, and static GPU memory planning
-        in one memory-safe Rust core with Python bindings and a standalone CLI.
-      </p>
-      <div class="hero-cta">
-        <a class="btn btn-primary" href="#install">Get Started in 10 Seconds</a>
-        <a class="btn" href="https://github.com/Rahulchaube1/warpfabric" target="_blank" rel="noopener">View Source on GitHub</a>
-        <a class="btn" href="https://github.com/sponsors/Rahulchaube1" target="_blank" rel="noopener">♥ Sponsor Project</a>
-      </div>
-      <div class="badges">
-        <span class="badge">MIT / Apache-2.0</span>
-        <span class="badge">Python 3.9–3.13</span>
-        <span class="badge">Rust 2021</span>
-        <span class="badge">Linux · macOS · Windows</span>
-      </div>
-    </section>
+      <div class="wrap">
+        <div class="hero-grid">
+          <div>
+            <p class="kicker">Rust Core &middot; Zero-Copy PyO3 &middot; Standalone CLI</p>
+            <h1>Systems-grade memory &amp; I/O plumbing for <em>PyTorch, vLLM, and SGLang</em>.</h1>
+            <p class="hero-lead">
+              GPU matrix multiplies already run near hardware roofline. Most wall-clock time is lost in the Python glue seams:
+              cold Safetensors copies, DataLoader fork/pickle overhead, KV-cache recomputation, and trial-and-error CUDA OOMs.
+              WarpFabric replaces those seams with one memory-safe, GIL-free Rust engine.
+            </p>
 
-    <section id="install">
-      <h2>Install Anywhere</h2>
-      <p class="section-sub">Prebuilt wheels and standalone binaries published across every major package ecosystem.</p>
-      <div class="card">
-        <div class="tabs" id="install-tabs">
-          <button class="tab active" data-cmd="pip install warpfabric">PyPI (Python)</button>
-          <button class="tab" data-cmd="cargo install warpfabric-cli">crates.io (CLI)</button>
-          <button class="tab" data-cmd="curl -fsSL https://raw.githubusercontent.com/Rahulchaube1/warpfabric/main/install.sh | sh">curl (Linux / macOS)</button>
-          <button class="tab" data-cmd="irm https://raw.githubusercontent.com/Rahulchaube1/warpfabric/main/install.ps1 | iex">PowerShell (Windows)</button>
-          <button class="tab" data-cmd="docker run --rm ghcr.io/rahulchaube1/warpfabric:0.1.0 --version">Docker (GHCR)</button>
-          <button class="tab" data-cmd="brew tap rahulchaube1/warpfabric https://github.com/Rahulchaube1/warpfabric.git&#10;brew install rahulchaube1/warpfabric/warpfabric">Homebrew</button>
-          <button class="tab" data-cmd="scoop install https://raw.githubusercontent.com/Rahulchaube1/warpfabric/main/packaging/scoop/warpfabric.json">Scoop</button>
-          <button class="tab" data-cmd="nix run github:Rahulchaube1/warpfabric -- --version">Nix Flake</button>
-          <button class="tab" data-cmd='warpfabric-core = "0.1.0"'>Rust Library</button>
-        </div>
-        <div class="code-box">
-          <code id="install-code">pip install warpfabric</code>
-          <button class="copy-btn" id="copy-install">Copy</button>
-        </div>
-      </div>
-    </section>
+            <div class="quick-install">
+              <div class="quick-tabs" role="tablist">
+                <button class="qtab active" type="button" data-cmd="pip install warpfabric">PyPI</button>
+                <button class="qtab" type="button" data-cmd="cargo install warpfabric-cli">Cargo</button>
+                <button class="qtab" type="button" data-cmd="curl -fsSL https://raw.githubusercontent.com/Rahulchaube1/warpfabric/main/install.sh | sh">curl</button>
+                <button class="qtab" type="button" data-cmd="irm https://raw.githubusercontent.com/Rahulchaube1/warpfabric/main/install.ps1 | iex">PowerShell</button>
+                <button class="qtab" type="button" data-cmd="docker run --rm ghcr.io/rahulchaube1/warpfabric:0.1.0 --version">Docker</button>
+                <button class="qtab" type="button" data-cmd="nix run github:Rahulchaube1/warpfabric -- --version">Nix</button>
+              </div>
+              <div class="quick-cmd">
+                <code id="quick-code">pip install warpfabric</code>
+                <button class="btn" id="quick-copy" type="button">Copy</button>
+              </div>
+            </div>
 
-    <section id="planner">
-      <h2>Interactive Zero-OOM GPU Memory Planner</h2>
-      <p class="section-sub">Estimate inference VRAM before allocating a single GPU — identical math to <code>warpfabric plan</code>.</p>
-      <div class="card">
-        <div class="planner-controls">
-          <div>
-            <label for="model">Model Preset</label>
-            <select id="model">
-              <option value="llama-3.1-8b" selected>Llama 3.1 8B (GQA)</option>
-              <option value="llama-3.1-70b">Llama 3.1 70B (GQA)</option>
-              <option value="qwen2.5-72b">Qwen 2.5 72B (GQA)</option>
-              <option value="llama-3.1-405b">Llama 3.1 405B (GQA)</option>
-              <option value="deepseek-v3">DeepSeek-V3 671B (MoE + MLA)</option>
-            </select>
+            <div class="hero-links">
+              <a href="https://pypi.org/project/warpfabric/" target="_blank" rel="noopener">PyPI Package &rarr;</a>
+              <a href="https://crates.io/crates/warpfabric-core" target="_blank" rel="noopener">crates.io &rarr;</a>
+              <a href="https://github.com/Rahulchaube1/warpfabric/blob/main/ARCHITECTURE.md" target="_blank" rel="noopener">Architecture Spec &rarr;</a>
+              <a href="https://github.com/sponsors/Rahulchaube1" target="_blank" rel="noopener">Sponsor Maintainer &rarr;</a>
+            </div>
           </div>
-          <div>
-            <label for="gpus">GPUs</label>
-            <input id="gpus" type="number" min="1" max="128" value="1" />
-          </div>
-          <div>
-            <label for="vram">VRAM / GPU (GiB)</label>
-            <input id="vram" type="number" min="8" max="288" value="24" />
-          </div>
-          <div>
-            <label for="prec">Weight Precision</label>
-            <select id="prec">
-              <option value="bf16" selected>BF16 (2 B)</option>
-              <option value="fp16">FP16 (2 B)</option>
-              <option value="fp8">FP8 (1 B)</option>
-              <option value="int4">INT4 (0.5 B)</option>
-            </select>
-          </div>
-          <div>
-            <label for="kvprec">KV Precision</label>
-            <select id="kvprec">
-              <option value="fp16" selected>FP16 (2 B)</option>
-              <option value="fp8">FP8 (1 B)</option>
-            </select>
-          </div>
-          <div>
-            <label for="seq">Context Length</label>
-            <input id="seq" type="number" min="512" max="131072" step="512" value="8192" />
-          </div>
-          <div>
-            <label for="batch">Batch Size</label>
-            <input id="batch" type="number" min="1" max="256" value="4" />
+
+          <div class="terminal" aria-label="Live CLI & Python output samples">
+            <div class="term-head">
+              <div class="term-tabs">
+                <button class="ttab active" type="button" data-term="plan">warpfabric plan</button>
+                <button class="ttab" type="button" data-term="bench">warpfabric bench</button>
+                <button class="ttab" type="button" data-term="inspect">SafetensorsReader</button>
+              </div>
+              <span class="term-host">linux x86_64</span>
+            </div>
+            <pre class="term-body" id="term-body"></pre>
           </div>
         </div>
 
-        <div id="plan-summary" style="font-size:1.05rem; margin-bottom:6px;"></div>
-        <div class="meter-wrap" id="meter">
-          <div class="seg-weights" id="seg-w"></div>
-          <div class="seg-kv" id="seg-k"></div>
-          <div class="seg-over" id="seg-o"></div>
-        </div>
-        <div class="legend" id="plan-legend"></div>
-
-        <div class="code-box">
-          <code id="cli-cmd"></code>
-          <button class="copy-btn" id="copy-cli">Copy CLI</button>
+        <div class="hero-meta-strip">
+          <div class="meta-cell">
+            <span class="meta-val">131.96&times;</span>
+            <span class="meta-lbl">Selective Safetensors mmap open vs Python read</span>
+          </div>
+          <div class="meta-cell">
+            <span class="meta-val">92 ns / hit</span>
+            <span class="meta-lbl">In-process RAM KV-cache lookup (10.9M hits/s)</span>
+          </div>
+          <div class="meta-cell">
+            <span class="meta-val">0.0% frag</span>
+            <span class="meta-lbl">SlabAllocator under 10k mixed-size churn</span>
+          </div>
+          <div class="meta-cell">
+            <span class="meta-val">MIT / Apache-2.0</span>
+            <span class="meta-lbl">Prebuilt wheels for Linux, macOS arm64 &amp; Win64</span>
+          </div>
         </div>
       </div>
     </section>
 
-    <section id="benchmarks">
-      <h2>Reproducible Benchmarks</h2>
-      <p class="section-sub">Measured on a modest 2-vCPU Linux VM (Ubuntu 24.04, CPython 3.12, <code>rustc --release</code>). Run <code>warpfabric bench</code> or <code>python benchmarks/run_benchmarks.py</code> on your own machine.</p>
-      <div class="card" style="overflow-x:auto;">
-        <table>
-          <thead>
-            <tr>
-              <th>Workload</th>
-              <th class="num">Pure Python</th>
-              <th class="num">WarpFabric</th>
-              <th class="num">Speedup</th>
-              <th>Why</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr>
-              <td><strong>Safetensors Zero-Copy Open &amp; Map</strong> (64 MiB, skip optimizer)</td>
-              <td class="num">33.87 ms</td>
-              <td class="num">0.26 ms</td>
-              <td class="speedup">131.96×</td>
-              <td>Zero-copy <code>mmap</code> + CPython Buffer Protocol (0 bytes copied)</td>
-            </tr>
-            <tr>
-              <td><strong>Batch Tokenization</strong> (2,500 docs, 100% lossless)</td>
-              <td class="num">213.95 ms</td>
-              <td class="num">16.98 ms</td>
-              <td class="speedup">12.60×</td>
-              <td>GIL released + Rayon multi-core native matcher</td>
-            </tr>
-            <tr>
-              <td><strong>Shuffled Binary Shard DataLoader</strong> (32 MiB, batch=64)</td>
-              <td class="num">116.27 ms</td>
-              <td class="num">18.11 ms</td>
-              <td class="speedup">6.42×</td>
-              <td><code>mmap</code> + lock-free prefetch ring, zero <code>fork()</code>/<code>pickle</code></td>
-            </tr>
-            <tr>
-              <td><strong>KV Prefix Block Hashing</strong> (64K tokens → 1,024 blocks)</td>
-              <td class="num">2.26 ms</td>
-              <td class="num">0.61 ms</td>
-              <td class="speedup">3.69×</td>
-              <td>SIMD Rust BLAKE3 over contiguous <code>u32</code> buffer</td>
-            </tr>
-            <tr>
-              <td><strong>FFD Sequence Packing</strong> (5,000 seqs → 987 packs)</td>
-              <td class="num">253.72 ms</td>
-              <td class="num">75.31 ms</td>
-              <td class="speedup">3.37×</td>
-              <td>99.9% token utilization (5.07× less wasted padding)</td>
-            </tr>
-            <tr>
-              <td><strong>SlabAllocator / KV Hit / Atomic LoRA Read</strong> (native Rust)</td>
-              <td class="num">—</td>
-              <td class="num">92 ns / 30 ns</td>
-              <td class="speedup">0% frag</td>
-              <td>7.3M alloc-ops/s, 10.9M KV hits/s, 33.3M atomic reads/s</td>
-            </tr>
-          </tbody>
-        </table>
+    <!-- Section 01: Interactive Engineering Workbench -->
+    <section class="band" id="workbench">
+      <div class="wrap">
+        <div class="band-head">
+          <div>
+            <span class="sec-num">01 / Interactive Workbench</span>
+            <h2>Model your cluster before allocating a GPU.</h2>
+          </div>
+          <p class="band-desc">
+            Three deterministic calculators running locally in your browser using the exact sizing formulas implemented in <code>warpfabric-core</code>.
+          </p>
+        </div>
+
+        <div class="workbench">
+          <div class="wb-tabs" role="tablist">
+            <button class="wbtab active" type="button" data-wb="planner">Zero-OOM 5D Memory Planner</button>
+            <button class="wbtab" type="button" data-wb="dualpath">DualPath Eq. 9 Bandwidth Solver</button>
+            <button class="wbtab" type="button" data-wb="kvsim">Prefix vs Modular KV-Cache Simulator</button>
+          </div>
+
+          <!-- Panel 1: 5D Zero-OOM Planner -->
+          <div class="wb-panel active" id="wb-planner">
+            <div class="wb-split">
+              <div>
+                <div style="margin-bottom:16px; display:flex; align-items:center; justify-content:space-between; gap:12px;">
+                  <span class="mono" style="font-size:0.78rem; color:var(--ink-2);">WORKLOAD MODE</span>
+                  <div class="mode-switch">
+                    <button class="mode-btn active" type="button" data-pmode="inference">Inference</button>
+                    <button class="mode-btn" type="button" data-pmode="training">Training (AdamW)</button>
+                  </div>
+                </div>
+
+                <div class="form-grid">
+                  <div class="field full">
+                    <label for="p-model">Model Preset</label>
+                    <select id="p-model">
+                      <option value="llama-3.1-8b" selected>Llama 3.1 8B (GQA, 32 layers)</option>
+                      <option value="llama-3.1-70b">Llama 3.1 70B (GQA, 80 layers)</option>
+                      <option value="qwen2.5-72b">Qwen 2.5 72B (GQA, 80 layers)</option>
+                      <option value="mixtral-8x7b">Mixtral 8x7B (MoE, 32 layers)</option>
+                      <option value="llama-3.1-405b">Llama 3.1 405B (GQA, 126 layers)</option>
+                      <option value="deepseek-v3">DeepSeek-V3 671B (MoE + MLA)</option>
+                    </select>
+                  </div>
+                  <div class="field">
+                    <label for="p-gpus">GPUs</label>
+                    <input id="p-gpus" type="number" min="1" max="512" value="1" />
+                  </div>
+                  <div class="field">
+                    <label for="p-vram">VRAM / GPU (GiB)</label>
+                    <input id="p-vram" type="number" min="8" max="288" value="24" />
+                  </div>
+                  <div class="field">
+                    <label for="p-prec">Weight Precision</label>
+                    <select id="p-prec">
+                      <option value="bf16" selected>BF16 (2 bytes)</option>
+                      <option value="fp16">FP16 (2 bytes)</option>
+                      <option value="fp8">FP8 (1 byte)</option>
+                      <option value="int4">INT4 (0.5 bytes)</option>
+                    </select>
+                  </div>
+                  <div class="field">
+                    <label for="p-kv">KV Cache Precision</label>
+                    <select id="p-kv">
+                      <option value="fp16" selected>FP16 (2 bytes)</option>
+                      <option value="fp8">FP8 (1 byte)</option>
+                    </select>
+                  </div>
+                  <div class="field">
+                    <label for="p-seq">Sequence Length</label>
+                    <input id="p-seq" type="number" min="256" max="131072" step="512" value="8192" />
+                  </div>
+                  <div class="field">
+                    <label for="p-batch">Batch Size</label>
+                    <input id="p-batch" type="number" min="1" max="512" value="4" />
+                  </div>
+                  <div class="field full" id="train-only-row" style="display:none;">
+                    <label for="p-zero">ZeRO / FSDP Sharding Stage</label>
+                    <select id="p-zero">
+                      <option value="0">Stage 0 (DDP — No Sharding)</option>
+                      <option value="1">Stage 1 (Shard Optimizer States)</option>
+                      <option value="2">Stage 2 (Shard Optimizer + Gradients)</option>
+                      <option value="3" selected>Stage 3 / FSDP (Shard Weights + Grads + Optimizer)</option>
+                    </select>
+                  </div>
+                </div>
+              </div>
+
+              <div class="readout">
+                <div class="verdict-row">
+                  <span id="p-verdict-tag" class="verdict-tag verdict-ok">FITS IN VRAM</span>
+                  <span id="p-verdict-num" class="verdict-big">20.46 / 24 GiB</span>
+                </div>
+                <div class="gauge" aria-label="Per-GPU VRAM breakdown">
+                  <div id="gw" class="g-w"></div>
+                  <div id="gk" class="g-k"></div>
+                  <div id="go" class="g-o"></div>
+                  <div id="gg" class="g-g"></div>
+                  <div id="ga" class="g-a"></div>
+                </div>
+                <table class="breakdown-table">
+                  <tbody id="p-breakdown"></tbody>
+                </table>
+                <div class="cmd-strip">
+                  <code id="p-cli"></code>
+                  <button class="copy-mini" id="p-copy-cli" type="button">Copy CLI</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Panel 2: DualPath Eq. 9 Solver -->
+          <div class="wb-panel" id="wb-dualpath">
+            <div class="wb-split">
+              <div class="form-grid">
+                <div class="field full">
+                  <label for="dp-bs">Storage NIC Bandwidth per Node (B_s) <span id="dp-bs-val">25 GB/s</span></label>
+                  <input id="dp-bs" type="range" min="5" max="100" step="5" value="25" />
+                </div>
+                <div class="field full">
+                  <label for="dp-bnet">RDMA Interconnect per Prefill Node (B_net) <span id="dp-bnet-val">200 GB/s</span></label>
+                  <input id="dp-bnet" type="range" min="25" max="400" step="25" value="200" />
+                </div>
+                <div class="field">
+                  <label for="dp-p">Prefill Nodes (P) <span id="dp-p-val">2 prefill</span></label>
+                  <input id="dp-p" type="range" min="1" max="16" step="1" value="2" />
+                </div>
+                <div class="field">
+                  <label for="dp-d">Decode Nodes (D) <span id="dp-d-val">6 decode</span></label>
+                  <input id="dp-d" type="range" min="1" max="32" step="1" value="6" />
+                </div>
+              </div>
+
+              <div class="readout">
+                <div class="verdict-row">
+                  <span id="dp-bottleneck" class="verdict-tag verdict-ok">STORAGE-BOUND</span>
+                  <span class="verdict-big"><span id="dp-speedup">4.00&times;</span> <span style="font-size:0.82rem; color:var(--ink-3);">KV load gain</span></span>
+                </div>
+
+                <div style="margin-bottom:14px; font-size:0.82rem;">
+                  <div style="display:flex; justify-content:space-between; margin-bottom:4px;">
+                    <span>Standard (Prefill Storage NIC only)</span>
+                    <span class="mono" id="dp-base-txt">25.0 GB/s</span>
+                  </div>
+                  <div class="gauge" style="height:12px; margin-bottom:10px;">
+                    <div id="dp-bar-base" class="g-a"></div>
+                  </div>
+                  <div style="display:flex; justify-content:space-between; margin-bottom:4px;">
+                    <span>WarpFabric DualPath (Pooled P + D Storage NICs)</span>
+                    <span class="mono" id="dp-dual-txt">100.0 GB/s</span>
+                  </div>
+                  <div class="gauge" style="height:12px; margin-bottom:0;">
+                    <div id="dp-bar-dual" class="g-k"></div>
+                  </div>
+                </div>
+
+                <table class="breakdown-table">
+                  <tbody id="dp-metrics"></tbody>
+                </table>
+                <div class="cmd-strip">
+                  <code id="dp-cli"></code>
+                  <button class="copy-mini" id="dp-copy" type="button">Copy CLI</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Panel 3: Prefix vs Modular KV-Cache Simulator -->
+          <div class="wb-panel" id="wb-kvsim">
+            <p style="margin:0 0 14px; font-size:0.9rem; color:var(--ink-2);">
+              Edit Block 0 (for example, click <strong>Change Timestamp in Block 0</strong>) to see why prefix-chained KV caches suffer full cascade invalidation while WarpFabric's modular segment hashing preserves downstream context blocks.
+            </p>
+            <div style="display:flex; gap:8px; margin-bottom:14px; flex-wrap:wrap;">
+              <button class="btn btn-accent" id="kv-mutate" type="button">Change Timestamp in Block 0</button>
+              <button class="btn" id="kv-reset" type="button">Reset Prompt</button>
+            </div>
+            <div class="form-grid" style="margin-bottom:20px;">
+              <div class="field">
+                <label for="kv-b0">Block 0 (System Prompt)</label>
+                <input id="kv-b0" type="text" value="system: date=2026-12-15 role=assistant" />
+              </div>
+              <div class="field">
+                <label for="kv-b1">Block 1 (Tool Definitions)</label>
+                <input id="kv-b1" type="text" value="tools: read_file search_code run_tests" />
+              </div>
+              <div class="field">
+                <label for="kv-b2">Block 2 (Repository Context)</label>
+                <input id="kv-b2" type="text" value="repo_context: warpfabric-core slab vtm" />
+              </div>
+              <div class="field">
+                <label for="kv-b3">Block 3 (User Turn)</label>
+                <input id="kv-b3" type="text" value="user_query: explain dualpath kv routing" />
+              </div>
+            </div>
+
+            <div class="readout" style="margin-bottom:12px;">
+              <div style="display:flex; justify-content:space-between; align-items:baseline; flex-wrap:wrap;">
+                <strong>Standard Prefix-Chained Hash (<code>hash_prefix_block</code>)</strong>
+                <span class="mono" id="kv-chain-stat" style="font-size:0.82rem; color:var(--ink-2);"></span>
+              </div>
+              <div class="kv-blocks" id="kv-chain-out"></div>
+            </div>
+
+            <div class="readout">
+              <div style="display:flex; justify-content:space-between; align-items:baseline; flex-wrap:wrap;">
+                <strong>WarpFabric Modular Segment Hash (<code>hash_modular_segment</code>)</strong>
+                <span class="mono" id="kv-mod-stat" style="font-size:0.82rem; color:var(--ok);"></span>
+              </div>
+              <div class="kv-blocks" id="kv-mod-out"></div>
+            </div>
+          </div>
+        </div>
       </div>
     </section>
 
-    <section id="modules">
-      <h2>7 Integrated Rust Core Subsystems</h2>
-      <p class="section-sub">Use any module independently from Python, Rust, or the CLI.</p>
-      <div class="grid-3">
-        <div class="card feature">
-          <h3>1. Zero-Copy Safetensors Streamer</h3>
-          <p><code>mmap</code> + CPython Buffer Protocol views with prefix/suffix filtering to skip optimizer states on load.</p>
+    <!-- Section 02: Architecture Schematic & 7 Subsystems -->
+    <section class="band" id="architecture">
+      <div class="wrap">
+        <div class="band-head">
+          <div>
+            <span class="sec-num">02 / Architecture</span>
+            <h2>One Rust core, zero intermediate copies.</h2>
+          </div>
+          <p class="band-desc">
+            Every subsystem is usable independently from Rust, Python (via PyO3 + CPython Buffer Protocol), or the standalone CLI binary.
+          </p>
         </div>
-        <div class="card feature">
-          <h3>2. Tiered KV-Cache &amp; Slab Allocator</h3>
-          <p>0%-fragmentation slab allocator, RAM↔NVMe spillover, prefix-chained &amp; modular hashing, and DualPath Eq. 9 solver.</p>
+
+        <div class="schematic-box">
+          <svg viewBox="0 0 980 210" width="100%" role="img" aria-label="WarpFabric zero-copy dataflow diagram from NVMe and checkpoints through Rust core to Python Buffer Protocol and CLI">
+            <defs>
+              <marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="currentColor" />
+              </marker>
+            </defs>
+            <g fill="none" stroke="currentColor" stroke-width="1.2" font-family="IBM Plex Mono, monospace" font-size="11.5">
+              <!-- Storage / Host Sources -->
+              <rect x="10" y="20" width="205" height="50" />
+              <text x="24" y="42" fill="currentColor" stroke="none" font-weight="600">Safetensors / Binary Shards</text>
+              <text x="24" y="58" fill="#767d8a" stroke="none" font-size="10.5">OS page cache via mmap2</text>
+
+              <rect x="10" y="85" width="205" height="50" />
+              <text x="24" y="107" fill="currentColor" stroke="none" font-weight="600">RAM Slabs &harr; NVMe Spill</text>
+              <text x="24" y="123" fill="#767d8a" stroke="none" font-size="10.5">DashMap + BLAKE3 keys</text>
+
+              <rect x="10" y="150" width="205" height="50" />
+              <text x="24" y="172" fill="currentColor" stroke="none" font-weight="600">Linux sysfs / Rank Telemetry</text>
+              <text x="24" y="188" fill="#767d8a" stroke="none" font-size="10.5">PCIe links, IB, NCCL traces</text>
+
+              <!-- Arrows to Core -->
+              <line x1="215" y1="45" x2="290" y2="90" marker-end="url(#arr)" />
+              <line x1="215" y1="110" x2="290" y2="110" marker-end="url(#arr)" />
+              <line x1="215" y1="175" x2="290" y2="130" marker-end="url(#arr)" />
+
+              <!-- Rust Core -->
+              <rect x="295" y="16" width="340" height="182" stroke="#c8431b" stroke-width="1.6" />
+              <text x="313" y="40" fill="#c8431b" stroke="none" font-weight="600">warpfabric-core (GIL-Free Rust)</text>
+              <line x1="295" y1="52" x2="635" y2="52" stroke="#dcd6ca" />
+              <text x="313" y="74" fill="currentColor" stroke="none">01 safetensors   05 rl_sync (BLAKE3)</text>
+              <text x="313" y="96" fill="currentColor" stroke="none">02 vtm / slab    06 diagnostics</text>
+              <text x="313" y="118" fill="currentColor" stroke="none">03 dataloader    07 router (u128 bitset)</text>
+              <text x="313" y="140" fill="currentColor" stroke="none">04 5D planner    rayon + crossbeam</text>
+              <text x="313" y="176" fill="#767d8a" stroke="none" font-size="10.5">Zero heap copy on mmap views &middot; Zero JSON FFI</text>
+
+              <!-- Arrows to Outputs -->
+              <line x1="635" y1="70" x2="718" y2="52" marker-end="url(#arr)" />
+              <line x1="635" y1="145" x2="718" y2="155" marker-end="url(#arr)" />
+
+              <!-- Python & CLI outputs -->
+              <rect x="723" y="20" width="245" height="72" />
+              <text x="739" y="44" fill="currentColor" stroke="none" font-weight="600">Python (PyO3 + Buffer Protocol)</text>
+              <text x="739" y="62" fill="#767d8a" stroke="none" font-size="10.5">memoryview / torch.frombuffer</text>
+              <text x="739" y="79" fill="#16654e" stroke="none" font-size="10.5">pip install warpfabric</text>
+
+              <rect x="723" y="122" width="245" height="72" />
+              <text x="739" y="146" fill="currentColor" stroke="none" font-weight="600">Standalone CLI &amp; Rust Crate</text>
+              <text x="739" y="164" fill="#767d8a" stroke="none" font-size="10.5">plan &middot; inspect &middot; doctor &middot; dualpath</text>
+              <text x="739" y="181" fill="#16654e" stroke="none" font-size="10.5">cargo install warpfabric-cli</text>
+            </g>
+          </svg>
         </div>
-        <div class="card feature">
-          <h3>3. GIL-Free DataLoader &amp; Packer</h3>
-          <p>Parallel binary shard prefetching without multiprocessing fork/pickle, FFD packing, and lossless tokenization.</p>
+
+        <div class="ledger">
+          <div class="ledger-row">
+            <span class="ledger-idx">01</span>
+            <div>
+              <h3>Selective Zero-Copy Safetensors Streamer</h3>
+              <p>Memory-maps checkpoints and exposes <code>MmapTensorView</code> directly through CPython's Buffer Protocol while skipping optimizer states.</p>
+              <span class="ledger-metric">0.26 ms selective map (64 MiB) &middot; 131.96&times; vs Python read</span>
+            </div>
+          </div>
+          <div class="ledger-row">
+            <span class="ledger-idx">02</span>
+            <div>
+              <h3>Tiered KV-Cache &amp; Zero-Fragmentation Slab Allocator</h3>
+              <p>In-process RAM slabs with automatic NVMe spillover, BLAKE3 prefix-chained &amp; modular block hashing, and DeepSeek DualPath solver.</p>
+              <span class="ledger-metric">92 ns/hit &middot; 7.3M slab ops/s &middot; 0.0% external fragmentation</span>
+            </div>
+          </div>
+          <div class="ledger-row">
+            <span class="ledger-idx">03</span>
+            <div>
+              <h3>GIL-Free DataLoader, FFD Packer &amp; Tokenizer</h3>
+              <p>Lock-free <code>crossbeam-channel</code> prefetching with Rayon parallel gather, First-Fit Decreasing packing, and lossless multi-core byte tokenization.</p>
+              <span class="ledger-metric">6.42&times; DataLoader &middot; 99.9% pack util &middot; 12.6&times; tokenizer</span>
+            </div>
+          </div>
+          <div class="ledger-row">
+            <span class="ledger-idx">04</span>
+            <div>
+              <h3>Static Zero-OOM 5D Parallelism Planner</h3>
+              <p>Pre-flight VRAM calculator across DP, TP, PP, CP, and EP for Dense, GQA, MoE, and DeepSeek MLA checkpoints before allocating hardware.</p>
+              <span class="ledger-metric">warpfabric plan &middot; plan_inference() &middot; plan_training()</span>
+            </div>
+          </div>
+          <div class="ledger-row">
+            <span class="ledger-idx">05</span>
+            <div>
+              <h3>Async RL Rollout Buffer &amp; Atomic Weight Store</h3>
+              <p>Tracks per-token policy version staleness (TIS/OPSM) and performs BLAKE3-verified atomic LoRA/MoE delta swaps with zero rollout aborts.</p>
+              <span class="ledger-metric">30 ns consistent snapshot read (33.3M reads/s)</span>
+            </div>
+          </div>
+          <div class="ledger-row">
+            <span class="ledger-idx">06</span>
+            <div>
+              <h3>Hardware Cluster Doctor &amp; Collective Flight Recorder</h3>
+              <p>Reads Linux PCIe link widths &amp; InfiniBand sysfs, flags hidden SM-active vs engine-active hangs, and pins NCCL collective mismatches.</p>
+              <span class="ledger-metric">warpfabric doctor &middot; detect_stragglers()</span>
+            </div>
+          </div>
+          <div class="ledger-row" style="grid-column: 1 / -1; border-left: 0; padding-left: 0;">
+            <span class="ledger-idx">07</span>
+            <div>
+              <h3>Zero-Allocation Prefix &amp; DualPath Request Router</h3>
+              <p>Stack-allocated <code>u128</code> worker bitset scoring matches incoming prompt prefixes to warm prefill/decode engines while respecting storage NIC saturation.</p>
+              <span class="ledger-metric">24.6 &micro;s/req native Rust (40,683 req/s) &middot; 27.0 &micro;s/req via Python</span>
+            </div>
+          </div>
         </div>
-        <div class="card feature">
-          <h3>4. Static Zero-OOM 5D Planner</h3>
-          <p>Pre-flight VRAM sizing across DP/TP/PP/CP/EP for Dense, MoE, GQA, and DeepSeek MLA models.</p>
+      </div>
+    </section>
+
+    <!-- Section 03: Reproducible Benchmarks -->
+    <section class="band" id="benchmarks">
+      <div class="wrap">
+        <div class="band-head">
+          <div>
+            <span class="sec-num">03 / Benchmarks</span>
+            <h2>Measured honestly on a 2-vCPU VM.</h2>
+          </div>
+          <p class="band-desc">
+            Ubuntu 24.04, 2 logical vCPUs, 7.8 GiB RAM, CPython 3.12.16, <code>rustc --release</code>.
+            Reproduce locally with <code>warpfabric bench</code> or <code>python benchmarks/run_benchmarks.py</code>.
+          </p>
         </div>
-        <div class="card feature">
-          <h3>5. Async RL Sync &amp; Atomic LoRA Store</h3>
-          <p>Policy-versioned rollout staleness ring buffer plus BLAKE3-verified 30 ns atomic weight swaps.</p>
+
+        <div style="margin-bottom:14px;">
+          <div class="mode-switch">
+            <button class="mode-btn active" type="button" data-btab="py">Python Head-to-Head</button>
+            <button class="mode-btn" type="button" data-btab="rs">Native Rust Core</button>
+          </div>
         </div>
-        <div class="card feature">
-          <h3>6. Hardware Doctor &amp; Flight Recorder</h3>
-          <p>Linux PCIe/InfiniBand inspection, SM-active vs engine-active hang detection, and NCCL collective analysis.</p>
+
+        <div class="bench-wrap">
+          <table class="bench-table" id="bench-py">
+            <thead>
+              <tr>
+                <th>Workload</th>
+                <th class="num">Pure Python</th>
+                <th class="num">WarpFabric</th>
+                <th class="num">Measured Speedup</th>
+                <th>Mechanism</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>Safetensors Selective Open &amp; Map</strong> (64 MiB, skip optimizer)</td>
+                <td class="num">33.87 ms</td>
+                <td class="num">0.26 ms</td>
+                <td class="gain">131.96&times;<span class="bar-track"><span class="bar-fill" style="width:100%"></span></span></td>
+                <td>Zero-copy <code>mmap</code> + CPython Buffer Protocol</td>
+              </tr>
+              <tr>
+                <td><strong>Batch Tokenization</strong> (2,500 docs, 100% lossless)</td>
+                <td class="num">213.95 ms</td>
+                <td class="num">16.98 ms</td>
+                <td class="gain">12.60&times;<span class="bar-track"><span class="bar-fill" style="width:52%"></span></span></td>
+                <td>GIL released + Rayon multi-core table</td>
+              </tr>
+              <tr>
+                <td><strong>Shuffled Binary Shard DataLoader</strong> (32 MiB, batch 64)</td>
+                <td class="num">116.27 ms</td>
+                <td class="num">18.11 ms</td>
+                <td class="gain">6.42&times;<span class="bar-track"><span class="bar-fill" style="width:36%"></span></span></td>
+                <td><code>mmap</code> + lock-free prefetch ring, zero pickle</td>
+              </tr>
+              <tr>
+                <td><strong>KV Prefix Block Hashing</strong> (64K tokens &rarr; 1,024 blocks)</td>
+                <td class="num">2.26 ms</td>
+                <td class="num">0.61 ms</td>
+                <td class="gain">3.69&times;<span class="bar-track"><span class="bar-fill" style="width:24%"></span></span></td>
+                <td>SIMD Rust BLAKE3 on contiguous <code>u32</code> buffer</td>
+              </tr>
+              <tr>
+                <td><strong>FFD Sequence Packing</strong> (5,000 seqs &rarr; 987 packs)</td>
+                <td class="num">253.72 ms</td>
+                <td class="num">75.31 ms</td>
+                <td class="gain">3.37&times;<span class="bar-track"><span class="bar-fill" style="width:22%"></span></span></td>
+                <td>99.9% utilization (5.07&times; less padding waste)</td>
+              </tr>
+              <tr>
+                <td><strong>Prefix-Affinity + DualPath Router</strong> (5k req, 16 workers)</td>
+                <td class="num">266.16 ms</td>
+                <td class="num">135.23 ms</td>
+                <td class="gain">1.97&times;<span class="bar-track"><span class="bar-fill" style="width:14%"></span></span></td>
+                <td>Stack <code>u128</code> bitset + direct PyO3 <code>PyDict</code></td>
+              </tr>
+            </tbody>
+          </table>
+
+          <table class="bench-table" id="bench-rs" style="display:none;">
+            <thead>
+              <tr>
+                <th>Subsystem</th>
+                <th>Workload</th>
+                <th class="num">Latency</th>
+                <th class="num">Throughput / Property</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><code>SlabAllocator</code></td>
+                <td>10,000 mixed-size alloc + free churn</td>
+                <td class="num">2.73 ms</td>
+                <td class="gain">7,336,728 ops/s &middot; 0.0% frag</td>
+              </tr>
+              <tr>
+                <td><code>TieredKvCache</code></td>
+                <td>10,240 zero-copy RAM block hits</td>
+                <td class="num">0.94 ms</td>
+                <td class="gain">92 ns/hit (10.9M hits/s)</td>
+              </tr>
+              <tr>
+                <td><code>TieredKvCache</code></td>
+                <td>64K-token BLAKE3 chain (1,024 blocks)</td>
+                <td class="num">1.59 ms</td>
+                <td class="gain">41.2M tokens/s</td>
+              </tr>
+              <tr>
+                <td><code>AtomicWeightStore</code></td>
+                <td>100,000 consistent snapshot reads</td>
+                <td class="num">3.00 ms</td>
+                <td class="gain">30 ns/read (33.3M reads/s)</td>
+              </tr>
+              <tr>
+                <td><code>pack_sequences</code></td>
+                <td>5,000 variable seqs &rarr; 993 packs</td>
+                <td class="num">19.48 ms</td>
+                <td class="gain">99.9% util (5.04&times; less pad)</td>
+              </tr>
+              <tr>
+                <td><code>PrefixDualPathRouter</code></td>
+                <td>10,000 disaggregated P/D routes</td>
+                <td class="num">245.80 ms</td>
+                <td class="gain">24.6 &micro;s/req (40,683 req/s)</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- Section 04: Real Code Examples -->
+    <section class="band" id="examples">
+      <div class="wrap">
+        <div class="band-head">
+          <div>
+            <span class="sec-num">04 / Code</span>
+            <h2>Drop into existing Python or Rust pipelines.</h2>
+          </div>
+          <p class="band-desc">
+            Every example below runs in-process on a standard CPU without downloading model weights.
+          </p>
+        </div>
+
+        <div class="code-shell">
+          <div class="code-bar">
+            <div class="term-tabs">
+              <button class="ttab active" type="button" data-ctab="safetensors">Safetensors Zero-Copy</button>
+              <button class="ttab" type="button" data-ctab="kvcache">Tiered KV-Cache</button>
+              <button class="ttab" type="button" data-ctab="dataloader">GIL-Free DataLoader</button>
+              <button class="ttab" type="button" data-ctab="rlsync">Async RL Sync</button>
+              <button class="ttab" type="button" data-ctab="rust">Rust Core</button>
+            </div>
+            <button class="copy-mini" id="code-copy" type="button">Copy</button>
+          </div>
+          <pre class="code-pre"><code id="code-pre"></code></pre>
+        </div>
+      </div>
+    </section>
+
+    <!-- Section 05: Global Distribution Matrix -->
+    <section class="band" id="install">
+      <div class="wrap">
+        <div class="band-head">
+          <div>
+            <span class="sec-num">05 / Distributions</span>
+            <h2>Available across every package ecosystem.</h2>
+          </div>
+          <p class="band-desc">
+            Prebuilt wheels and standalone binaries verified with SHA-256 checksums across Linux, macOS Apple Silicon, and Windows x64.
+          </p>
+        </div>
+
+        <div class="dist-grid">
+          <div class="dist-cell">
+            <div class="dist-top">
+              <span class="dist-name">PyPI (Python)</span>
+              <span class="dist-status">Live</span>
+            </div>
+            <div class="dist-cmd">pip install warpfabric</div>
+            <div class="dist-foot">
+              <a href="https://pypi.org/project/warpfabric/" target="_blank" rel="noopener">pypi.org/project/warpfabric</a>
+              <button class="btn-ghost" type="button" data-copy-text="pip install warpfabric">Copy</button>
+            </div>
+          </div>
+
+          <div class="dist-cell">
+            <div class="dist-top">
+              <span class="dist-name">crates.io (Rust CLI)</span>
+              <span class="dist-status">Live</span>
+            </div>
+            <div class="dist-cmd">cargo install warpfabric-cli</div>
+            <div class="dist-foot">
+              <a href="https://crates.io/crates/warpfabric-cli" target="_blank" rel="noopener">crates.io/crates/warpfabric-cli</a>
+              <button class="btn-ghost" type="button" data-copy-text="cargo install warpfabric-cli">Copy</button>
+            </div>
+          </div>
+
+          <div class="dist-cell">
+            <div class="dist-top">
+              <span class="dist-name">crates.io + docs.rs (Core)</span>
+              <span class="dist-status">Live</span>
+            </div>
+            <div class="dist-cmd">warpfabric-core = "0.1.0"</div>
+            <div class="dist-foot">
+              <a href="https://docs.rs/warpfabric-core" target="_blank" rel="noopener">docs.rs/warpfabric-core</a>
+              <button class="btn-ghost" type="button" data-copy-text='warpfabric-core = "0.1.0"'>Copy</button>
+            </div>
+          </div>
+
+          <div class="dist-cell">
+            <div class="dist-top">
+              <span class="dist-name">uvx / pipx (Zero-Install)</span>
+              <span class="dist-status">Live</span>
+            </div>
+            <div class="dist-cmd">uvx --from warpfabric warpfabric-py --help</div>
+            <div class="dist-foot">
+              <span>Runs directly from PyPI</span>
+              <button class="btn-ghost" type="button" data-copy-text="uvx --from warpfabric warpfabric-py --help">Copy</button>
+            </div>
+          </div>
+
+          <div class="dist-cell">
+            <div class="dist-top">
+              <span class="dist-name">Docker / GHCR</span>
+              <span class="dist-status">Live</span>
+            </div>
+            <div class="dist-cmd">docker run --rm ghcr.io/rahulchaube1/warpfabric:0.1.0 --version</div>
+            <div class="dist-foot">
+              <a href="https://github.com/Rahulchaube1/warpfabric/pkgs/container/warpfabric" target="_blank" rel="noopener">ghcr.io image</a>
+              <button class="btn-ghost" type="button" data-copy-text="docker run --rm ghcr.io/rahulchaube1/warpfabric:0.1.0 --version">Copy</button>
+            </div>
+          </div>
+
+          <div class="dist-cell">
+            <div class="dist-top">
+              <span class="dist-name">Homebrew Tap (macOS / Linux)</span>
+              <span class="dist-status">Live</span>
+            </div>
+            <div class="dist-cmd">brew install rahulchaube1/warpfabric/warpfabric</div>
+            <div class="dist-foot">
+              <a href="https://github.com/Rahulchaube1/homebrew-warpfabric" target="_blank" rel="noopener">homebrew-warpfabric</a>
+              <button class="btn-ghost" type="button" data-copy-text="brew install rahulchaube1/warpfabric/warpfabric">Copy</button>
+            </div>
+          </div>
+
+          <div class="dist-cell">
+            <div class="dist-top">
+              <span class="dist-name">Scoop Bucket (Windows)</span>
+              <span class="dist-status">Live</span>
+            </div>
+            <div class="dist-cmd">scoop bucket add warpfabric https://github.com/Rahulchaube1/scoop-warpfabric &amp;&amp; scoop install warpfabric</div>
+            <div class="dist-foot">
+              <a href="https://github.com/Rahulchaube1/scoop-warpfabric" target="_blank" rel="noopener">scoop-warpfabric</a>
+              <button class="btn-ghost" type="button" data-copy-text="scoop bucket add warpfabric https://github.com/Rahulchaube1/scoop-warpfabric && scoop install warpfabric">Copy</button>
+            </div>
+          </div>
+
+          <div class="dist-cell">
+            <div class="dist-top">
+              <span class="dist-name">Nix Flake</span>
+              <span class="dist-status">Live</span>
+            </div>
+            <div class="dist-cmd">nix run github:Rahulchaube1/warpfabric -- --version</div>
+            <div class="dist-foot">
+              <a href="https://github.com/Rahulchaube1/warpfabric/blob/main/flake.nix" target="_blank" rel="noopener">flake.nix</a>
+              <button class="btn-ghost" type="button" data-copy-text="nix run github:Rahulchaube1/warpfabric -- --version">Copy</button>
+            </div>
+          </div>
+
+          <div class="dist-cell">
+            <div class="dist-top">
+              <span class="dist-name">Shell / PowerShell / AUR</span>
+              <span class="dist-status">Live</span>
+            </div>
+            <div class="dist-cmd">curl -fsSL https://raw.githubusercontent.com/Rahulchaube1/warpfabric/main/install.sh | sh</div>
+            <div class="dist-foot">
+              <a href="https://github.com/Rahulchaube1/warpfabric/releases/tag/v0.1.0" target="_blank" rel="noopener">Release &amp; AUR PKGBUILD</a>
+              <button class="btn-ghost" type="button" data-copy-text="curl -fsSL https://raw.githubusercontent.com/Rahulchaube1/warpfabric/main/install.sh | sh">Copy</button>
+            </div>
+          </div>
         </div>
       </div>
     </section>
   </main>
 
   <footer>
-    <div class="container footer-grid">
+    <div class="wrap colophon">
       <div>
-        <strong>WarpFabric</strong> · Created by <a href="https://www.rahulchaube1.com/" target="_blank" rel="noopener">Rahul Chaube</a> (<a href="https://everestqai.com/" target="_blank" rel="noopener">EverestQ</a>)<br />
-        Dual-licensed under MIT or Apache-2.0. Machine-readable index: <a href="./llms.txt">llms.txt</a>.
+        <h4>WarpFabric</h4>
+        <p style="margin:0 0 10px;">
+          Built and maintained by <a href="https://www.rahulchaube1.com/" target="_blank" rel="noopener">Rahul Chaube</a>
+          (<a href="https://everestqai.com/" target="_blank" rel="noopener">EverestQ</a>). Dual-licensed under MIT or Apache-2.0.
+        </p>
+        <p class="mono" style="margin:0; font-size:0.76rem; color:var(--ink-3);">
+          Machine-readable: <a href="./llms.txt">llms.txt</a> &middot;
+          <a href="https://github.com/Rahulchaube1/warpfabric/blob/main/CITATION.cff" target="_blank" rel="noopener">CITATION.cff</a> &middot;
+          <a href="https://github.com/Rahulchaube1/warpfabric/blob/main/codemeta.json" target="_blank" rel="noopener">codemeta.json</a> &middot;
+          <a href="https://github.com/Rahulchaube1/warpfabric/blob/main/AGENTS.md" target="_blank" rel="noopener">AGENTS.md</a>
+        </p>
       </div>
-      <div style="display:flex; gap:14px; flex-wrap:wrap; align-items:center;">
-        <a href="https://github.com/Rahulchaube1/warpfabric" target="_blank" rel="noopener">GitHub</a>
-        <a href="https://x.com/RahulChaube_" target="_blank" rel="noopener">X / Twitter</a>
-        <a href="https://www.linkedin.com/in/rahulchaube1/" target="_blank" rel="noopener">LinkedIn</a>
-        <a href="https://huggingface.co/oncody" target="_blank" rel="noopener">Hugging Face</a>
-        <a href="https://github.com/sponsors/Rahulchaube1" target="_blank" rel="noopener">GitHub Sponsors</a>
-        <a href="https://buymeacoffee.com/rahulchaube" target="_blank" rel="noopener">Buy Me a Coffee</a>
+      <div>
+        <h4>Project</h4>
+        <ul>
+          <li><a href="https://github.com/Rahulchaube1/warpfabric" target="_blank" rel="noopener">GitHub Repository</a></li>
+          <li><a href="https://github.com/Rahulchaube1/warpfabric/issues" target="_blank" rel="noopener">Good First Issues</a></li>
+          <li><a href="https://github.com/Rahulchaube1/warpfabric/discussions" target="_blank" rel="noopener">Discussions</a></li>
+          <li><a href="https://github.com/Rahulchaube1/warpfabric/blob/main/BENCHMARKS.md" target="_blank" rel="noopener">Full Benchmarks</a></li>
+          <li><a href="https://github.com/Rahulchaube1/warpfabric/blob/main/docs/RESEARCH_EVIDENCE.md" target="_blank" rel="noopener">Research Evidence</a></li>
+        </ul>
+      </div>
+      <div>
+        <h4>Author &amp; Sponsorship</h4>
+        <ul>
+          <li><a href="https://github.com/sponsors/Rahulchaube1" target="_blank" rel="noopener">GitHub Sponsors</a></li>
+          <li><a href="https://buymeacoffee.com/rahulchaube" target="_blank" rel="noopener">Buy Me a Coffee</a></li>
+          <li><a href="https://x.com/RahulChaube_" target="_blank" rel="noopener">X / @RahulChaube_</a></li>
+          <li><a href="https://www.linkedin.com/in/rahulchaube1/" target="_blank" rel="noopener">LinkedIn</a></li>
+          <li><a href="https://huggingface.co/oncody" target="_blank" rel="noopener">Hugging Face / oncody</a></li>
+        </ul>
       </div>
     </div>
   </footer>
 
-  <script>
-    const tabs = document.querySelectorAll('#install-tabs .tab');
-    const codeEl = document.getElementById('install-code');
-    tabs.forEach(t => t.addEventListener('click', () => {
-      tabs.forEach(x => x.classList.remove('active'));
-      t.classList.add('active');
-      codeEl.textContent = t.dataset.cmd;
-    }));
-    document.getElementById('copy-install').addEventListener('click', () => {
-      navigator.clipboard.writeText(codeEl.textContent);
-      const b = document.getElementById('copy-install');
-      b.textContent = 'Copied!';
-      setTimeout(() => b.textContent = 'Copy', 1400);
-    });
-
-    const MODELS = {
-      'llama-3.1-8b':   { paramsB: 8.03,  kvBytesFp16: 131072 },
-      'llama-3.1-70b':  { paramsB: 70.6,  kvBytesFp16: 327680 },
-      'qwen2.5-72b':    { paramsB: 72.7,  kvBytesFp16: 327680 },
-      'llama-3.1-405b': { paramsB: 405.9, kvBytesFp16: 516096 },
-      'deepseek-v3':    { paramsB: 671.0, kvBytesFp16: 70272  },
-    };
-    const PREC_BYTES = { bf16: 2, fp16: 2, fp8: 1, int4: 0.5 };
-    const GIB = 1024 ** 3;
-
-    function updatePlan() {
-      const mKey = document.getElementById('model').value;
-      const gpus = Math.max(1, parseInt(document.getElementById('gpus').value || '1', 10));
-      const vram = Math.max(8, parseFloat(document.getElementById('vram').value || '24'));
-      const prec = document.getElementById('prec').value;
-      const kvprec = document.getElementById('kvprec').value;
-      const seq = Math.max(128, parseInt(document.getElementById('seq').value || '8192', 10));
-      const batch = Math.max(1, parseInt(document.getElementById('batch').value || '4', 10));
-
-      const m = MODELS[mKey];
-      const weightsGb = (m.paramsB * 1e9 * PREC_BYTES[prec]) / GIB / gpus;
-      const kvScale = kvprec === 'fp8' ? 0.5 : 1.0;
-      const kvGb = (m.kvBytesFp16 * kvScale * seq * batch) / GIB / gpus;
-      const overheadGb = 1.5;
-      const totalGb = weightsGb + kvGb + overheadGb;
-      const utilPct = (totalGb / vram) * 100;
-      const fits = totalGb <= vram;
-
-      document.getElementById('plan-summary').innerHTML = fits
-        ? `<span class="status-ok">FITS</span> — <strong>${totalGb.toFixed(2)} GiB / ${vram.toFixed(0)} GiB</strong> per GPU (${utilPct.toFixed(1)}% utilization, ${(vram - totalGb).toFixed(2)} GiB headroom)`
-        : `<span class="status-oom">WILL OOM</span> — <strong>${totalGb.toFixed(2)} GiB / ${vram.toFixed(0)} GiB</strong> per GPU (exceeds VRAM by ${(totalGb - vram).toFixed(2)} GiB)`;
-
-      const scale = Math.max(vram, totalGb);
-      document.getElementById('seg-w').style.width = `${(weightsGb / scale) * 100}%`;
-      document.getElementById('seg-k').style.width = `${(kvGb / scale) * 100}%`;
-      document.getElementById('seg-o').style.width = `${(overheadGb / scale) * 100}%`;
-
-      document.getElementById('plan-legend').innerHTML = `
-        <span><span class="dot" style="background:#38bdf8"></span>Weights: <strong>${weightsGb.toFixed(2)} GiB</strong></span>
-        <span><span class="dot" style="background:#a78bfa"></span>KV Cache: <strong>${kvGb.toFixed(2)} GiB</strong></span>
-        <span><span class="dot" style="background:#fbbf24"></span>Runtime Overhead: <strong>${overheadGb.toFixed(2)} GiB</strong></span>
-      `;
-      document.getElementById('cli-cmd').textContent =
-        `warpfabric plan --model ${mKey} --gpus ${gpus} --vram ${vram} --precision ${prec} --kv-precision ${kvprec} --seq-len ${seq} --batch ${batch}`;
-    }
-
-    ['model', 'gpus', 'vram', 'prec', 'kvprec', 'seq', 'batch'].forEach(id => {
-      document.getElementById(id).addEventListener('input', updatePlan);
-    });
-    document.getElementById('copy-cli').addEventListener('click', () => {
-      navigator.clipboard.writeText(document.getElementById('cli-cmd').textContent);
-      const b = document.getElementById('copy-cli');
-      b.textContent = 'Copied!';
-      setTimeout(() => b.textContent = 'Copy CLI', 1400);
-    });
-    updatePlan();
-  </script>
+  <script src="./app.js"></script>
 </body>
 </html>

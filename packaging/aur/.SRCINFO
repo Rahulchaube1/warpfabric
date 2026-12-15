@@ -1,0 +1,18 @@
+pkgbase = warpfabric-cli-bin
+	pkgdesc = Fast single-binary CLI for WarpFabric: Zero-OOM 5D GPU planner, Safetensors inspector, hardware doctor & benchmarks
+	pkgver = 0.1.0
+	pkgrel = 1
+	url = https://rahulchaube1.github.io/warpfabric/
+	arch = x86_64
+	license = MIT
+	license = Apache-2.0
+	provides = warpfabric
+	conflicts = warpfabric-cli
+	source_x86_64 = warpfabric-cli-0.1.0-linux-x86_64.tar.gz::https://github.com/Rahulchaube1/warpfabric/releases/download/v0.1.0/warpfabric-cli-linux-x86_64.tar.gz
+	source_x86_64 = LICENSE-MIT-0.1.0::https://raw.githubusercontent.com/Rahulchaube1/warpfabric/v0.1.0/LICENSE-MIT
+	source_x86_64 = LICENSE-APACHE-0.1.0::https://raw.githubusercontent.com/Rahulchaube1/warpfabric/v0.1.0/LICENSE-APACHE
+	sha256sums_x86_64 = 14d1099c012b4bd2a2b84ecd341b15afce505f95a669dac990635000c5d64891
+	sha256sums_x86_64 = SKIP
+	sha256sums_x86_64 = SKIP
+
+pkgname = warpfabric-cli-bin
