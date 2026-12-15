@@ -1,0 +1,171 @@
+\section{Complete Public API Reference}
+\label{app:api}
+
+WarpFabric exposes a symmetrical, strongly typed API across Rust (\texttt{warpfabric-core}), Python (\texttt{warpfabric}), and the standalone CLI (\texttt{warpfabric-cli}). \Cref{tab:api_ref} catalogs every public entry point in release \texttt{v0.1.0}.
+
+\begin{table}[ht]
+  \centering
+  \caption{\textbf{Complete WarpFabric v0.1.0 public API surface across Rust, Python, and CLI.}}
+  \label{tab:api_ref}
+  \scriptsize
+  \setlength{\tabcolsep}{3.5pt}
+  \resizebox{\linewidth}{!}{%
+  \begin{tabular}{@{}llll@{}}
+    \toprule
+    \textbf{Subsystem} & \textbf{Rust Core (\texttt{warpfabric\_core})} & \textbf{Python (\texttt{warpfabric})} & \textbf{Primary Purpose} \\
+    \midrule
+    Safetensors & \texttt{SafetensorsMmap::open} & \texttt{SafetensorsReader(path)} & Validate header/offsets via read-only \texttt{mmap} \\
+    Safetensors & \texttt{tensor\_slice(name)} & \texttt{zero\_copy\_views(skip\_prefixes)} & Export Buffer Protocol \texttt{MmapTensorView} \\
+    Safetensors & \texttt{stream\_into\_contiguous\_buffer} & \texttt{stream\_contiguous(skip\_prefixes)} & 64-byte aligned Rayon parallel copy \\
+    Safetensors & \texttt{write\_safetensors} & \texttt{write\_safetensors(path, ...)} & Write standard Hugging Face \texttt{.safetensors} \\
+    VTM / Slab & \texttt{SlabAllocator::new/allocate/free} & \texttt{SlabAllocator(total, page)} & $O(1)$ 0\%-external-frag virtual page table \\
+    VTM / KV & \texttt{TieredKvCache::put/get/stats} & \texttt{TieredKvCache} / \texttt{WarpFabricKvConnector} & Sharded RAM$\leftrightarrow$NVMe spillover KV cache \\
+    VTM / Hash & \texttt{hash\_prefix\_block}, \texttt{hash\_modular\_segment} & \texttt{compute\_prefix\_chain\_bytes} & Domain-separated BLAKE3 prefix \& modular keys \\
+    VTM / DualPath & \texttt{analyze\_dualpath\_bandwidth} & \texttt{analyze\_dualpath(...)} & DeepSeek DualPath Eq.~9 verifier \\
+    DataLoader & \texttt{BinaryShardDataset::stream\_batches} & \texttt{WarpDataLoader(path, ...)} & GIL-free \texttt{mmap} + \texttt{crossbeam} prefetch ring \\
+    Packing & \texttt{pack\_sequences} & \texttt{pack\_sequences\_flat(...)} & FFD sequence packer + \texttt{cu\_seqlens} segments \\
+    Tokenizer & \texttt{WarpTokenizer::encode\_batch} & \texttt{WarpTokenizer().encode\_batch} & Multi-core lossless byte-fallback encoder \\
+    5D Planner & \texttt{plan\_inference}, \texttt{plan\_training} & \texttt{plan\_inference}, \texttt{plan\_training} & Static Zero-OOM VRAM \& checkpoint stall solver \\
+    Async RL & \texttt{AsyncRolloutBuffer}, \texttt{RolloutSample} & \texttt{AsyncRolloutBuffer}, \texttt{compute\_tis\_weights} & Bounded version ring + hybrid TIS/OPSM \\
+    LoRA Sync & \texttt{AtomicWeightStore}, \texttt{WeightDeltaPacket} & \texttt{AtomicWeightStore} & BLAKE3-verified double-buffered atomic swap \\
+    Diagnostics & \texttt{inspect\_host\_hardware} & \texttt{inspect\_host\_hardware()} & Linux \texttt{sysfs} PCIe/IB/RAM health audit \\
+    Watchdog & \texttt{diagnose\_gpu\_telemetry}, \texttt{detect\_stragglers} & \texttt{diagnose\_gpu\_telemetry}, \texttt{detect\_stragglers} & SM-Active stall classifier \& Z-score detector \\
+    FlightRec & \texttt{FlightRecorder}, \texttt{analyze\_flight\_recorders} & \texttt{FlightRecorder}, \texttt{analyze\_flight\_recorders} & Circular collective hang root-causer \\
+    Router & \texttt{PrefixDualPathRouter::route} & \texttt{PrefixDualPathRouter.route\_bytes} & Zero-alloc \texttt{u128}-bitset P/D DualPath router \\
+    \bottomrule
+  \end{tabular}%
+  }
+\end{table}
+
+\subsection{Standalone CLI Subcommands (\texttt{warpfabric-cli})}
+
+The static Rust binary \texttt{warpfabric} (and Python wrapper \texttt{warpfabric-py}) exposes five operational subcommands supporting machine-readable \texttt{--json} output for CI/CD gates:
+\begin{lstlisting}[language=bash, caption={Core CLI commands available after \texttt{cargo install warpfabric-cli} or \texttt{pip install warpfabric}.}]
+# 1. Static pre-flight Zero-OOM inference & training planning
+warpfabric plan --model llama-3.1-8b --gpus 1 --vram 24 --precision bf16 \
+  --kv-precision fp16 --seq-len 8192 --batch 4
+
+# 2. Zero-copy Safetensors checkpoint header inspection (touches 0 payload pages)
+warpfabric inspect model.safetensors --skip-prefix optimizer.
+
+# 3. Hardware-truth host PCIe link-width, InfiniBand & RAM doctor
+warpfabric doctor --json
+
+# 4. DeepSeek DualPath Equation 9 storage/RDMA bandwidth verification
+warpfabric dualpath --prefill 2 --decode 6 --snic-gbps 25 --cnic-gbps 50
+
+# 5. Native Rust core micro-benchmark suite
+warpfabric bench
+\end{lstlisting}
+
+\section{Reproducibility Protocol and Artifact Verification}
+\label{app:repro}
+
+Every figure, table, and benchmark claim in this report is 100\% reproducible from published open-source artifacts.
+
+\subsection{Published Artifacts and Cryptographic Checksums (\texttt{v0.1.0})}
+
+\begin{itemize}[leftmargin=1.5em]
+  \item \textbf{Source Repository:} \url{https://github.com/Rahulchaube1/warpfabric} (tag \texttt{v0.1.0}, MIT OR Apache-2.0)
+  \item \textbf{Python Package (PyPI):} \texttt{pip install warpfabric==0.1.0} (\url{https://pypi.org/project/warpfabric/}) --- prebuilt wheels for Linux \texttt{manylinux\_2\_34\_x86\_64}, macOS \texttt{macosx\_11\_0\_arm64}, and Windows \texttt{win\_amd64} (CPython 3.12 \& 3.13) plus source distribution (\texttt{warpfabric-0.1.0.tar.gz}, SHA-256: \texttt{3d0091da...fa22}).
+  \item \textbf{Rust Crates (crates.io \& docs.rs):} \texttt{warpfabric-core = "0.1.0"} and \texttt{cargo install warpfabric-cli --version 0.1.0}.
+  \item \textbf{Additional Channels:} Docker (\texttt{ghcr.io/rahulchaube1/warpfabric:0.1.0}), Homebrew (\texttt{Rahulchaube1/homebrew-warpfabric}), Scoop (\texttt{Rahulchaube1/scoop-warpfabric}), Nix Flake (\texttt{nix run github:Rahulchaube1/warpfabric}), and Software Heritage archival (\texttt{archive.softwareheritage.org}, request \texttt{\#2765349}).
+\end{itemize}
+
+\begin{table}[ht]
+  \centering
+  \caption{\textbf{Verified SHA-256 checksums for official \texttt{v0.1.0} release binaries and wheels.}}
+  \label{tab:checksums}
+  \footnotesize
+  \resizebox{\linewidth}{!}{%
+  \begin{tabular}{@{}ll@{}}
+    \toprule
+    \textbf{Artifact Filename} & \textbf{SHA-256 Digest (First 32 Hex Characters)} \\
+    \midrule
+    \texttt{warpfabric-0.1.0.tar.gz} (PyPI sdist) & \texttt{3d0091daf60c10de3de7d113a0f32931...} \\
+    \texttt{warpfabric-0.1.0-cp312-cp312-manylinux\_2\_34\_x86\_64.whl} & \texttt{8dc5837ce9d3c80031d0d11b521d3346...} \\
+    \texttt{warpfabric-0.1.0-cp312-cp312-macosx\_11\_0\_arm64.whl} & \texttt{81c7e5f5db6edb771f628f3b13c31858...} \\
+    \texttt{warpfabric-0.1.0-cp312-cp312-win\_amd64.whl} & \texttt{dab602a631d498d864a8e186e717f367...} \\
+    \texttt{warpfabric-cli-linux-x86\_64.tar.gz} & \texttt{14d1099c012b4bd2a2b84ecd341b15af...} \\
+    \texttt{warpfabric-cli-macos-arm64.tar.gz} & \texttt{171c1c11e98743fa45bac88a05b69bc5...} \\
+    \texttt{warpfabric-cli-windows-x86\_64.zip} & \texttt{c2df510546716886e465509f50040a7c...} \\
+    \bottomrule
+  \end{tabular}%
+  }
+\end{table}
+
+\subsection{One-Command Reproduction Steps}
+
+\begin{lstlisting}[language=bash, caption={End-to-end verification and paper benchmark reproduction.}]
+git clone https://github.com/Rahulchaube1/warpfabric.git && cd warpfabric
+cargo test --locked -p warpfabric-core -p warpfabric-cli
+cargo clippy -p warpfabric-core -p warpfabric-cli --all-targets -- -D warnings
+cargo build --release -p warpfabric-cli
+pip install warpfabric==0.1.0 pytest matplotlib numpy
+pytest -v tests/
+./target/release/warpfabric bench
+python3 benchmarks/run_benchmarks.py
+python3 paper/scripts/collect_data.py
+python3 paper/scripts/generate_figures.py
+\end{lstlisting}
+
+\subsection{Raw Native Rust CLI Benchmark Transcript}
+
+\begin{lstlisting}[caption={Unedited output of \texttt{./target/release/warpfabric bench} captured on the evaluation host.}]
+WarpFabric Native Rust Micro-Benchmarks (Linux x86_64, 2 vCPUs, --release)
+1. SlabAllocator (10k alloc+free churn, 0.0% frag): 2.65 ms (7536042 ops/s)
+2. KV-Cache 64K-token BLAKE3 chain (1,024 blocks) : 1.62 ms | 10,240 zero-copy gets: 1.17 ms
+3. FFD Sequence Packer (5,000 seqs -> 993 packs)   : 17.51 ms | 99.9% util (5.04x less padding)
+4. Parallel Tokenizer (2000 docs, 0.17 MB)       : 12.86 ms (13.3 MB/s)
+5. Atomic RL LoRA Sync (4 MiB verified swap)      : 4.70 ms | 100k snapshot reads: 2.94 ms
+6. Prefix + DualPath Router (10,000 decisions)    : 244.13 ms (24.4 us/req | 40961 req/s)
+7. Safetensors Parallel Stream (64 MiB mmap->buf) : 42.54 ms (1.47 GB/s)
+\end{lstlisting}
+
+\section{Frontier Model Preset Parameters and Training Plans}
+\label{app:presets}
+
+\Cref{tab:model_specs} documents the exact architectural hyperparameters embedded in \texttt{ModelSpec::preset} (\texttt{crates/warpfabric-core/src/planner.rs}), and \Cref{tab:train_plans} reports exact pre-flight training plans across ZeRO stages 0--3 and LoRA rank~64.
+
+\begin{table}[ht]
+  \centering
+  \caption{\textbf{Exact architectural parameters of all seven built-in model presets in \texttt{planner.rs}.}}
+  \label{tab:model_specs}
+  \footnotesize
+  \resizebox{\linewidth}{!}{%
+  \begin{tabular}{@{}lrrrrrrl@{}}
+    \toprule
+    \textbf{Model Preset} & \textbf{Total} & \textbf{Active} & \textbf{Layers $L$} & \textbf{Hidden $H$} & \textbf{Heads} & \textbf{Experts} & \textbf{Attention KV Structure} \\
+    \midrule
+    Llama-3.1-8B & 8.03B & 8.03B & 32 & 4,096 & 32 & 1 (1) & GQA ($H_{\text{kv}}=8, d=128$) \\
+    Qwen3-32B & 32.8B & 32.8B & 64 & 5,120 & 40 & 1 (1) & GQA ($H_{\text{kv}}=8, d=128$) \\
+    Llama-3.3-70B & 70.6B & 70.6B & 80 & 8,192 & 64 & 1 (1) & GQA ($H_{\text{kv}}=8, d=128$) \\
+    Mixtral-8x22B & 141.0B & 39.0B & 56 & 6,144 & 48 & 8 (2) & GQA ($H_{\text{kv}}=8, d=128$) \\
+    Qwen3-235B-A22B & 235.0B & 22.0B & 94 & 4,096 & 64 & 128 (8) & GQA ($H_{\text{kv}}=4, d=128$) \\
+    Llama-3.1-405B & 405.0B & 405.0B & 126 & 16,384 & 128 & 1 (1) & GQA ($H_{\text{kv}}=8, d=128$) \\
+    DeepSeek-V3-671B & 671.0B & 37.0B & 61 & 7,168 & 128 & 256 (8) & MLA ($r_{\text{kv}}=512, d_{\text{rope}}=64$) \\
+    \bottomrule
+  \end{tabular}%
+  }
+\end{table}
+
+\begin{table}[ht]
+  \centering
+  \caption{\textbf{Exact pre-flight training VRAM and synchronous checkpoint stall plans (\texttt{plan\_training}, BF16, $\mu B=2$, $S=8{,}192$, activation checkpointing enabled, $R_{\text{storage}}=2.0$\,GB/s).}}
+  \label{tab:train_plans}
+  \footnotesize
+  \resizebox{\linewidth}{!}{%
+  \begin{tabular}{@{}lrrrrrrrrr@{}}
+    \toprule
+    \textbf{Model / Config} & \textbf{GPUs} & \textbf{Weights} & \textbf{Grads} & \textbf{AdamW} & \textbf{Act.} & \textbf{Total/GPU} & \textbf{OOM?} & \textbf{Sync Ckpt Stall} \\
+    \midrule
+    Llama-3.1-8B (ZeRO-0) & 8$\times$80G & 14.96 & 14.96 & 89.74 & 5.76 & 127.92\,GiB & \textbf{YES} & 52.3\,s \\
+    Llama-3.1-8B (ZeRO-1) & 8$\times$80G & 14.96 & 14.96 & 11.22 & 5.76 & 49.39\,GiB & No & 52.3\,s \\
+    Llama-3.1-8B (ZeRO-2) & 8$\times$80G & 14.96 & 1.87 & 11.22 & 5.76 & 36.30\,GiB & No & 52.3\,s \\
+    Llama-3.1-8B (ZeRO-3) & 8$\times$80G & 1.87 & 1.87 & 11.22 & 5.76 & 23.22\,GiB & No & 52.3\,s \\
+    Llama-3.3-70B (ZeRO-3 Full) & 32$\times$80G & 4.11 & 4.11 & 24.66 & 3.60 & 38.98\,GiB & No & \textbf{460.3\,s} \\
+    Llama-3.3-70B (ZeRO-3 LoRA-64) & 8$\times$80G & 16.44 & 0.53 & 3.16 & 3.60 & 26.22\,GiB & No & 78.4\,s \\
+    \bottomrule
+  \end{tabular}%
+  }
+\end{table}

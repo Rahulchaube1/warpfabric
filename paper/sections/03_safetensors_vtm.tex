@@ -1,0 +1,198 @@
+\section{Selective Zero-Copy Safetensors Streaming}
+\label{sec:safetensors}
+
+Model checkpoints in the Hugging Face \texttt{.safetensors} format~\cite{huggingface2023safetensors} store an 8-byte little-endian unsigned header length $h$, followed by a UTF-8 JSON tensor directory of length $h$, followed by raw little-endian tensor payloads packed sequentially. Although \texttt{.safetensors} eliminates Python \texttt{pickle} arbitrary-code-execution vulnerabilities, naive loaders still exhibit three major inefficiencies in production: (i)~reading optimizer states (\texttt{optimizer.m.*}, \texttt{optimizer.v.*}) or unused LoRA/EMA branches into host memory before filtering; (ii)~allocating fragmented per-tensor heap buffers that hinder direct DMA/pinned-memory transfers; and (iii)~serial single-threaded reads during autoscaling cold starts.
+
+\subsection{Strict Header Validation and Predicate Pushdown}
+
+\texttt{SafetensorsMmap::open} maps the checkpoint read-only via \texttt{memmap2::Mmap} and validates every structural invariant prior to exposing any tensor slice. Specifically, the parser enforces:
+\begin{equation}
+  0 < h \le H_{\max}, \qquad 8 + h \le L, \qquad 0 \le s_i \le e_i \le L - (8 + h), \qquad e_i - s_i = \Bigl(\prod_{d \in \mathrm{shape}_i} d\Bigr) \cdot \mathrm{sizeof}(\mathrm{dtype}_i),
+\end{equation}
+where $H_{\max} = 100\,\text{MiB}$ guards against header-bomb denial-of-service payloads, $L$ is the file length in bytes, and $[s_i, e_i)$ are the declared byte offsets of tensor $i$. Overflow-checked multiplication (\texttt{saturating\_mul}) prevents crafted shape arrays from bypassing byte-length checks. Supported dtypes span 1-byte (\texttt{BOOL}, \texttt{U8}, \texttt{I8}, \texttt{F8\_E5M2}, \texttt{F8\_E4M3}), 2-byte (\texttt{F16}, \texttt{BF16}, \texttt{I16}, \texttt{U16}), 4-byte (\texttt{F32}, \texttt{I32}, \texttt{U32}), and 8-byte (\texttt{F64}, \texttt{I64}, \texttt{U64}) scalar representations.
+
+WarpFabric supports two complementary consumption modes, both applying prefix exclusion predicates (\texttt{skip\_prefixes}) \emph{strictly on the JSON index} before touching a single payload page:
+\begin{enumerate}[leftmargin=1.5em]
+  \item \textbf{Zero-Copy Buffer Protocol Views (\texttt{zero\_copy\_views}):} Returns a dictionary mapping each surviving tensor name to a \texttt{MmapTensorView} pinning \texttt{Arc<SafetensorsMmap>}. No payload pages are faulted or copied until the downstream consumer (e.g., \texttt{torch.frombuffer} or a selective layer transfer) dereferences them. As a result, mapping time is $O(|\mathcal{T}|)$ in the number of tensor metadata entries and $O(1)$ in total shard byte size.
+  \item \textbf{64-Byte Aligned Parallel Contiguous Streaming (\texttt{stream\_into\_contiguous\_buffer}):} When a caller requires a single contiguous, cache-line-aligned host slab (for pinned host-to-device DMA staging or network transfer), WarpFabric pre-computes 64-byte aligned destination offsets for all active tensors, allocates one contiguous buffer once, and copies active slices in parallel across CPU cores via Rayon disjoint slice partitioning (\Cref{alg:safetensors}).
+\end{enumerate}
+
+\begin{algorithm}[t]
+\caption{Selective 64-Byte Aligned Parallel Safetensors Contiguous Streaming}
+\label{alg:safetensors}
+\begin{algorithmic}[1]
+\Require Read-only mapping $M$ with validated tensor map $\mathcal{T}$, exclusion prefix list $\mathcal{P}_{\text{skip}}$
+\Ensure Contiguous aligned slab $B$, layout plan $\mathcal{L} = \{(T_i, \text{off}_i)\}$, telemetry report
+\State $\mathcal{L} \gets [\,]$; $\text{cursor} \gets 0$; $n_{\text{skip}} \gets 0$
+\ForAll{$T \in \mathcal{T}$ in deterministic \texttt{BTreeMap} key order}
+  \If{$\exists p \in \mathcal{P}_{\text{skip}}$ such that $T.\text{name}$ starts with $p$}
+    \State $n_{\text{skip}} \gets n_{\text{skip}} + 1$; \textbf{continue} \Comment{Predicate pushdown: 0 payload pages touched}
+  \EndIf
+  \State $\text{aligned} \gets (\text{cursor} + 63) \mathbin{\&} \neg 63$ \Comment{64-byte cache-line / AVX-512 alignment}
+  \State $\mathcal{L}.\text{push}((T, \text{aligned}))$; $\text{cursor} \gets \text{aligned} + T.\text{nbytes}()$
+\EndFor
+\State Allocate single buffer $B$ of length $\text{cursor}$
+\State Split $B$ into disjoint mutable slices $\{B_i\}$ matching offsets in $\mathcal{L}$
+\State \textbf{parallel for} $(T_i, B_i) \in \mathrm{zip}(\mathcal{L}, \{B_i\})$ \textbf{via Rayon} \Comment{GIL released via \texttt{py.allow\_threads}}
+  \State \quad $B_i[0..T_i.\text{nbytes}] \gets M.\text{payload}[T_i.\text{start}..T_i.\text{end}]$
+\State \textbf{end parallel for}
+\State \Return $(B, \mathcal{L}, \text{StreamLoadReport}(|\mathcal{L}|, n_{\text{skip}}, \text{cursor}))$
+\end{algorithmic}
+\end{algorithm}
+
+\subsection{Empirical Scaling Behavior Across 4--128\,MiB Shards}
+
+\Cref{fig:safetensors_scaling} reports 7-trial median latencies comparing pure Python sequential reads, WarpFabric parallel contiguous streaming, and WarpFabric zero-copy \texttt{MmapTensorView} across synthetic checkpoints scaling from 4\,MiB to 128\,MiB (each containing 12 active BF16 model weight tensors totaling 75\% of bytes and 4 skipped FP32 optimizer tensors totaling 25\%). While Python's sequential read scales linearly from $0.70$\,ms (4\,MiB) to $45.55$\,ms (128\,MiB), WarpFabric's zero-copy Buffer Protocol mapping remains virtually constant at $0.126$--$0.202$\,ms across the entire $32\times$ size increase---delivering \textbf{5.6$\times$ speedup at 4\,MiB, 59.6$\times$ at 64\,MiB, and 225.9$\times$ at 128\,MiB}. Importantly, \Cref{fig:safetensors_scaling}(a) also honestly illustrates a critical systems nuance: when an application explicitly forces a full-buffer heap copy (\texttt{stream\_contiguous}) into a freshly zero-initialized \texttt{PyBytes} buffer on a 2-vCPU warm-cache VM, memory bandwidth and zero-fill overhead make full copying slower than \texttt{mmap} views ($45.85$\,ms vs.\ $0.199$\,ms at 64\,MiB). Exposing \texttt{MmapTensorView} as the default PyTorch/NumPy path avoids this copy entirely.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\linewidth]{figures/fig_safetensors_scaling.pdf}
+  \caption{\textbf{Empirical Safetensors selective loading across 4--128\,MiB checkpoints ($n=7$ trials, 25\% optimizer state skipped).} (a)~Log-scale median latency with $\pm 1\sigma$ error bars comparing pure Python sequential read, WarpFabric parallel contiguous stream copy, and WarpFabric zero-copy \texttt{MmapTensorView}. (b)~Zero-copy speedup scales linearly with shard size, reaching $225.9\times$ at 128\,MiB due to $O(1)$ constant-time virtual mapping.}
+  \label{fig:safetensors_scaling}
+\end{figure}
+
+% ============================================================================
+\section{Virtual Tensor Memory, Tiered KV-Cache, and DualPath Solver}
+\label{sec:vtm}
+
+Long-context agentic LLM serving introduces three interacting memory and I/O bottlenecks: (1)~external memory fragmentation under dynamic sequence churn; (2)~catastrophic recomputation when hot RAM KV pools overflow or when dynamic prompt prefixes invalidate exact-prefix hash chains; and (3)~storage NIC saturation on prefill nodes in disaggregated clusters. WarpFabric's Virtual Tensor Memory module (\texttt{vtm.rs}) addresses all three within a unified substrate.
+
+\subsection{Zero-Fragmentation \texttt{SlabAllocator} and Formal Invariant}
+
+Inspired by OS virtual memory paging and PagedAttention~\cite{kwon2023vllm}, \texttt{SlabAllocator} partitions a contiguous capacity $C$ into $N = \lfloor C / P \rfloor$ uniform physical pages of size $P$ bytes, maintaining a LIFO free-page stack $\mathcal{F}$ and a virtual-handle page table $\mathcal{M}: h \mapsto [p_1, p_2, \dots, p_k]$. Allocations of arbitrary byte size $b$ acquire $k = \max(1, \lceil b / P \rceil)$ pages from $\mathcal{F}$ without requiring physical contiguity; incremental sequence growth (\texttt{extend}) appends newly popped pages to $\mathcal{M}[h]$ with zero copying of existing KV blocks.
+
+\begin{theorem}[Zero External Fragmentation and Complexity Bounds of \texttt{SlabAllocator}]
+\label{thm:slab}
+For any finite sequence of \texttt{allocate}, \texttt{extend}, and \texttt{free} operations over a \texttt{SlabAllocator} with $N$ uniform pages of size $P$:
+\begin{enumerate}[leftmargin=1.5em]
+  \item An allocation or extension requesting $b$ bytes succeeds if and only if the total unallocated capacity $|\mathcal{F}| \cdot P \ge \lceil b / P \rceil \cdot P$; hence external fragmentation is identically $0.0\%$ at every reachable state.
+  \item Internal fragmentation per active virtual handle is strictly bounded above by $P - 1$ bytes (expected $\frac{P}{2}$ bytes under uniform byte-length residuals).
+  \item \texttt{allocate}, \texttt{extend}, and \texttt{free} run in worst-case $O(k)$ time where $k = \lceil b / P \rceil$ is the number of pages touched (amortized $O(1)$ per page).
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+Because every physical slot in $\mathcal{F}$ has identical size $P$ and logical tensors are addressed through indirection table $\mathcal{M}[h]$ rather than contiguous address intervals, any subset of $k$ free pages in $\mathcal{F}$ forms a valid allocation. Thus no unallocated page can ever become unusable due to non-adjacency, yielding external fragmentation ratio $\rho_{\text{ext}} = 1 - \frac{\text{largest allocatable block}}{\text{total free bytes}} = 1 - \frac{|\mathcal{F}|P}{|\mathcal{F}|P} = 0$. For internal fragmentation, allocating $k = \lceil b/P \rceil$ pages consumes $kP < b + P$ bytes, leaving slack $kP - b \le P - 1$. Finally, each \texttt{allocate}/\texttt{extend} pops $k$ integers from a \texttt{Vec<usize>} stack ($O(1)$ per pop) and updates a hash table entry; \texttt{free} removes the entry and pushes $k$ integers back in $O(k)$.
+\end{proof}
+
+In our native Rust benchmark (\Cref{sec:evaluation}), \texttt{SlabAllocator} sustains \textbf{7.54 million allocation/free operations per second} under 10,000-cycle mixed-size churn with verified 0.0\% external fragmentation.
+
+\subsection{Tiered RAM$\leftrightarrow$NVMe KV-Cache State Machine}
+
+When multi-turn agent working sets exceed host DRAM, dropping evicted KV blocks forces expensive GPU prefill recomputation. \texttt{TieredKvCache} pairs a lock-striped \texttt{DashMap<BlockHash, Arc<[u8]>>} hot Tier-0 RAM store with an automatic Tier-1 local NVMe/disk spillover store storing content-addressed \texttt{<blake3\_hex>.wfkv} blocks. \Cref{fig:vtm_arch} illustrates the exact slab indirection and tiered spill/promotion state machine, formalized in \Cref{alg:tiered_kv}. On a Tier-0 miss that hits Tier-1 disk, \texttt{TieredKvCache} reads the persisted block and automatically promotes it back into Tier-0 RAM (spilling the least-recently-used RAM block if needed), keeping hot multi-turn agents in sub-microsecond RAM while preserving warm sessions on NVMe.
+
+\begin{figure}[t]
+  \centering
+  \resizebox{\linewidth}{!}{%
+  \begin{tikzpicture}[
+    font=\small,
+    box/.style={draw=wfNavy, thick, rounded corners=2pt, fill=white, align=center, inner sep=5pt},
+    tier/.style={draw=wfRust, thick, rounded corners=2pt, fill=wfPaper, align=left, inner sep=6pt},
+    arr/.style={-{Stealth[length=2.3mm]}, thick, color=wfNavy},
+    sarr/.style={-{Stealth[length=2.3mm]}, thick, dashed, color=wfRust},
+    parr/.style={-{Stealth[length=2.3mm]}, thick, color=wfTeal}
+  ]
+    % Left: Dual Hashing
+    \node[box, minimum width=3.7cm] (tok) {\textbf{Prompt Token Stream}\\{\scriptsize Blocks $B_0, B_1, \dots, B_{m-1}$}};
+    \node[box, below=7mm of tok, minimum width=3.7cm, fill=wfNavy!5] (h1) {\textbf{Prefix-Chained BLAKE3}\\{\scriptsize $H_i = \mathrm{B3}(\texttt{PRE} \| H_{i-1} \| B_i)$}};
+    \node[box, below=5mm of h1, minimum width=3.7cm, fill=wfTeal!8, draw=wfTeal] (h2) {\textbf{\color{wfTeal}Modular Segment BLAKE3}\\{\scriptsize $M_i = \mathrm{B3}(\texttt{MOD} \| \text{ns} \| B_i)$}};
+
+    % Center: Tier 0 RAM
+    \node[tier, right=14mm of h1, yshift=6mm, minimum width=4.6cm] (t0) {\textbf{\color{wfNavy}Tier-0 Hot RAM Pool}\\{\scriptsize \texttt{DashMap<BlockHash, Arc<[u8]>>}}\\{\scriptsize LRU Eviction Queue (\texttt{VecDeque})}\\{\scriptsize \textbf{114\,ns} native / \textbf{0.53\,$\mu$s} Python FFI}};
+
+    % Right: Tier 1 NVMe
+    \node[tier, right=16mm of t0, minimum width=4.4cm, draw=wfOchre] (t1) {\textbf{\color{wfOchre}Tier-1 Warm NVMe / Disk}\\{\scriptsize Content-Addressed \texttt{*.wfkv} Files}\\{\scriptsize Bounded Disk Capacity Budget}\\{\scriptsize \textbf{53.8\,$\mu$s} Read + Promote}};
+
+    % Bottom: SlabAllocator
+    \node[draw=wfSlate, thick, rounded corners=2pt, fill=white, minimum width=10.6cm, below=9mm of t0, xshift=3.0cm, align=center, inner sep=6pt] (slab)
+      {\textbf{Zero-Fragmentation \texttt{SlabAllocator} Virtual Page Table}\quad{\scriptsize Virtual Handle $h \mapsto [p_1, p_2, \dots, p_k]$ $\cdot$ 7.54M\,ops/s $\cdot$ 0.0\% External Frag}};
+
+    \draw[arr] (tok) -- (h1);
+    \draw[arr] (tok.west) -- ++(-0.35,0) |- (h2.west);
+    \draw[arr] (h1.east) -- node[above, font=\scriptsize]{lookup} (t0.west);
+    \draw[parr] (h2.east) -| ([xshift=-0.8cm]t0.south);
+    \draw[sarr] ([yshift=4pt]t0.east) -- node[above, font=\scriptsize, color=wfRust]{LRU spill} ([yshift=4pt]t1.west);
+    \draw[parr] ([yshift=-4pt]t1.west) -- node[below, font=\scriptsize, color=wfTeal]{hit promote} ([yshift=-4pt]t0.east);
+    \draw[arr, color=wfSlate] (t0.south) -- (t0.south |- slab.north);
+    \draw[arr, color=wfSlate] (t1.south) -- (t1.south |- slab.north);
+  \end{tikzpicture}%
+  }
+  \caption{\textbf{Virtual Tensor Memory (\texttt{vtm.rs}) architecture.} Dual domain-separated BLAKE3 keys index a sharded Tier-0 RAM pool backed by automatic Tier-1 NVMe/disk spillover and promotion, paired with a 0\%-external-fragmentation \texttt{SlabAllocator}.}
+  \label{fig:vtm_arch}
+\end{figure}
+
+\begin{algorithm}[t]
+\caption{\texttt{TieredKvCache}: Put with Automatic Disk Spill and Get with Promotion}
+\label{alg:tiered_kv}
+\begin{algorithmic}[1]
+\Procedure{Put}{$k \in \{0,1\}^{256}$, payload $v$}
+  \If{$k \in \text{RAM}$} \Return \EndIf \Comment{Deduplicated content-addressed block}
+  \State $\text{RAM}[k] \gets \mathrm{Arc::from}(v)$; append $k$ to LRU queue $Q$; $\text{ram\_bytes} \mathrel{+}= |v|$
+  \While{$\text{ram\_bytes} > C_{\text{RAM}}$ and $Q$ non-empty}
+    \State $k_{\text{old}} \gets Q.\text{pop\_front}()$
+    \If{$(v_{\text{old}}) \gets \text{RAM}.\text{remove}(k_{\text{old}})$}
+      \State $\text{ram\_bytes} \mathrel{-}= |v_{\text{old}}|$
+      \If{disk tier enabled and $\text{disk\_bytes} + |v_{\text{old}}| \le C_{\text{disk}}$}
+        \State Write $v_{\text{old}}$ to \texttt{<disk\_dir>/<hex(k\_old)>.wfkv}; $\text{disk\_bytes} \mathrel{+}= |v_{\text{old}}|$; $\text{spills} \mathrel{+}= 1$
+      \Else
+        \State $\text{evictions\_dropped} \mathrel{+}= 1$
+      \EndIf
+    \EndIf
+  \EndWhile
+\EndProcedure
+\Procedure{Get}{$k \in \{0,1\}^{256}$}
+  \If{$v \gets \text{RAM}.\text{get}(k)$}
+    \State $\text{hits\_ram} \mathrel{+}= 1$; \Return $\mathrm{Some}(\mathrm{Arc::clone}(v))$ \Comment{Lock-free sharded read}
+  \EndIf
+  \If{disk file \texttt{<hex(k)>.wfkv} exists}
+    \State Read bytes $v$ from disk; $\text{hits\_disk} \mathrel{+}= 1$; $\text{promotions} \mathrel{+}= 1$
+    \State \Call{Put}{$k, v$}; \Return $\mathrm{Some}(v)$ \Comment{Promote back to Tier-0 RAM}
+  \EndIf
+  \State $\text{misses} \mathrel{+}= 1$; \Return $\mathrm{None}$
+\EndProcedure
+\end{algorithmic}
+\end{algorithm}
+
+\subsection{Prefix-Chained vs.\ Position-Independent Modular BLAKE3 Hashing}
+
+Standard prefix caches (PagedAttention~\cite{kwon2023vllm}, RadixAttention~\cite{zheng2024sglang}) compute chained block keys:
+\begin{equation}
+  H_i = \mathrm{BLAKE3}\bigl(\texttt{"WF\_PREFIX\_V1:"} \;\|\; H_{i-1} \;\|\; \mathrm{LE}(B_i)\bigr), \qquad H_{-1} = \varnothing.
+\end{equation}
+While exact prefix chaining guarantees bit-identical attention causality, real-world agentic prompts frequently inject volatile metadata (current date/time, user session ID, dynamic memory summaries) inside Block~0, followed by 10--50\,KiB of invariant tool schemas and repository files. Because $H_0$ enters every subsequent $H_i$, a single-token edit in block $k$ invalidates every block $j \ge k$.
+
+WarpFabric pairs \texttt{hash\_prefix\_block} with a domain-separated, position-independent modular segment key:
+\begin{equation}
+  M_i(\mathrm{ns}) = \mathrm{BLAKE3}\bigl(\texttt{"WF\_MODULAR\_V1:"} \;\|\; \mathrm{ns} \;\|\; \texttt{0x00} \;\|\; \mathrm{LE}(B_i)\bigr),
+\end{equation}
+where $\mathrm{ns}$ names a reusable semantic segment (e.g., an MCP tool schema or document chunk) compatible with position-re-indexed KV reuse schemes (such as RoPE re-offsetting or cross-chunk cache blending). Domain-separation prefixes (\texttt{WF\_PREFIX\_V1:} vs.\ \texttt{WF\_MODULAR\_V1:}) mathematically guarantee zero cross-mode hash collisions.
+
+\begin{proposition}[Cache Survival Advantage of Modular Hashing]
+\label{prop:modular_survival}
+Consider a prompt partitioned into $m$ blocks where exactly one block at index $k \in \{0, \dots, m-1\}$ undergoes a token mutation while the remaining $m - 1$ blocks remain unchanged. Under prefix-chained hashing, the surviving block hit ratio is $R_{\text{prefix}}(k) = \frac{k}{m}$ (dropping to $0\%$ for $k=0$ and averaging $\frac{m-1}{2m} < 50\%$ uniformly over $k$). Under modular segment hashing, the surviving hit ratio is $R_{\text{modular}}(k) = \frac{m - 1}{m}$ independent of $k$, recovering an additional $\Delta R(k) = \frac{m - 1 - k}{m}$ fraction of cached blocks.
+\end{proposition}
+
+\Cref{fig:kv_survival} empirically verifies \Cref{prop:modular_survival} across $m=16$ blocks of 64 tokens (1,024 tokens total) using \texttt{warpfabric}: mutating Block~0 drops prefix-chained reuse from 100\% to 0.0\%, whereas modular segment hashing preserves 93.75\% (15/16 blocks). \Cref{fig:kv_survival}(b) further shows measured \texttt{TieredKvCache} latency through Python FFI: $0.53\,\mu\text{s}$ per Tier-0 RAM hit ($114$\,ns in native Rust) and $53.83\,\mu\text{s}$ for Tier-1 disk spill promotion, maintaining a 100\% hit rate across 8,016 lookups with zero dropped evictions.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\linewidth]{figures/fig_kv_survival.pdf}
+  \caption{\textbf{Empirical KV-cache resilience and tiered latency.} (a)~Measured block hit rate across mutation positions $k \in [0, 15]$ on a 16-block prompt: prefix-chained hashing collapses to 0\% when Block~0 mutates, whereas modular hashing retains 93.75\% reuse. (b)~Measured Python-FFI lookup latency for 4\,KiB KV blocks in Tier-0 RAM ($0.53\,\mu\text{s}$) vs.\ Tier-1 disk spillover promotion ($53.83\,\mu\text{s}$).}
+  \label{fig:kv_survival}
+\end{figure}
+
+\subsection{DeepSeek DualPath Equation~9 Analytical Bandwidth Solver}
+
+In disaggregated serving clusters with $P$ prefill engines and $D$ decode engines, let $s$ denote per-node storage NIC (SNIC) bandwidth, $g$ denote per-node aggregate compute NIC (CNIC) RDMA bandwidth, $M$ denote host DRAM bandwidth, and $B$ denote GPUs per node. In a conventional prefill-only load path, KV-cache storage bandwidth scales solely with $P \cdot s$. DeepSeek's DualPath architecture~\cite{deepseek2026dualpath} introduces a second path—loading cached KV blocks through idle decode-node SNICs and transferring them to prefill nodes over CNIC RDMA—achieving bottleneck-free saturation of all $(P + D) \cdot s$ storage NICs if and only if the Prefill-to-Decode ratio satisfies Equation~9 of~\cite{deepseek2026dualpath}:
+\begin{equation}
+  \label{eq:dualpath}
+  \frac{s}{g - s} \;\le\; \frac{P}{D} \;\le\; \min\left\{\frac{g - 2s}{s},\; \frac{g - s}{2s},\; \frac{M / (B s) - 3}{2}\right\}.
+\end{equation}
+WarpFabric implements \texttt{analyze\_dualpath\_bandwidth} directly in \texttt{vtm.rs} (exposed via both Python \texttt{wf.analyze\_dualpath()} and CLI \texttt{warpfabric dualpath}) to verify \Cref{eq:dualpath} pre-deployment, compute the effective pooled storage gain $(1 + D/P)$ clipped by RDMA/DRAM ceilings, and classify whether a proposed cluster topology is \texttt{STORAGE-BOUND}, \texttt{RDMA-BOUND}, or \texttt{DRAM-BOUND} (\Cref{fig:dualpath_surface}).
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\linewidth]{figures/fig_dualpath_surface.pdf}
+  \caption{\textbf{DeepSeek DualPath Equation~9 analytical bandwidth model implemented in \texttt{vtm.rs}.} (a)~Effective per-prefill-node KV read bandwidth as idle decode SNICs ($s=25$\,GB/s) are pooled across $D/P$ ratios under three RDMA ceilings. (b)~Feasible bottleneck-free operating envelope of \Cref{eq:dualpath} across compute-to-storage NIC ratios $g/s$.}
+  \label{fig:dualpath_surface}
+\end{figure}

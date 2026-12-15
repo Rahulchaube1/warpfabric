@@ -1,0 +1,229 @@
+\begin{thebibliography}{30}
+\providecommand{\natexlab}[1]{#1}
+\providecommand{\url}[1]{\texttt{#1}}
+\expandafter\ifx\csname urlstyle\endcsname\relax
+  \providecommand{\doi}[1]{doi: #1}\else
+  \providecommand{\doi}{doi: \begingroup \urlstyle{rm}\Url}\fi
+
+\bibitem[Ainslie et~al.(2023)Ainslie, Lee-Thorp, de~Jong, Zemlyanskiy,
+  Lebr{\'o}n, and Sanghai]{ainslie2023gqa}
+Joshua Ainslie, James Lee-Thorp, Michiel de~Jong, Yury Zemlyanskiy, Federico
+  Lebr{\'o}n, and Sumit Sanghai.
+\newblock {GQA}: Training generalized multi-query transformer models from
+  multi-head checkpoints.
+\newblock \emph{Proceedings of EMNLP}, 2023.
+
+\bibitem[Ansel et~al.(2024)Ansel, Yang, He, Gimelshein, Jain, Voznesensky, Bao,
+  Bell, Berard, Burovski, et~al.]{ansel2024pytorch2}
+Jason Ansel, Edward Yang, Horace He, Natalia Gimelshein, Animesh Jain, Michael
+  Voznesensky, Bin Bao, Peter Bell, David Berard, Evgeni Burovski, et~al.
+\newblock {PyTorch 2}: Faster machine learning through dynamic python bytecode
+  transformation and graph compilation.
+\newblock In \emph{Proceedings of the 29th ACM International Conference on
+  Architectural Support for Programming Languages and Operating Systems
+  (ASPLOS)}, pages 929--947, 2024.
+
+\bibitem[Dao(2024)]{dao2024flashattention2}
+Tri Dao.
+\newblock {FlashAttention-2}: Faster attention with better parallelism and work
+  partitioning.
+\newblock In \emph{International Conference on Learning Representations
+  (ICLR)}, 2024.
+
+\bibitem[Dao et~al.(2022)Dao, Fu, Ermon, Rudra, and
+  R{\'e}]{dao2022flashattention}
+Tri Dao, Daniel~Y. Fu, Stefano Ermon, Atri Rudra, and Christopher R{\'e}.
+\newblock {FlashAttention}: Fast and memory-efficient exact attention with
+  {IO}-awareness.
+\newblock In \emph{Advances in Neural Information Processing Systems
+  (NeurIPS)}, 2022.
+
+\bibitem[{DeepSeek-AI}(2024{\natexlab{a}})]{deepseek2024v2}
+{DeepSeek-AI}.
+\newblock {DeepSeek-V2}: A strong, economical, and efficient mixture-of-experts
+  language model.
+\newblock \emph{arXiv preprint arXiv:2405.04434}, 2024{\natexlab{a}}.
+
+\bibitem[{DeepSeek-AI}(2024{\natexlab{b}})]{deepseek2024v3}
+{DeepSeek-AI}.
+\newblock {DeepSeek-V3} technical report.
+\newblock \emph{arXiv preprint arXiv:2412.19437}, 2024{\natexlab{b}}.
+
+\bibitem[{DeepSeek-AI}(2026)]{deepseek2026dualpath}
+{DeepSeek-AI}.
+\newblock {DualPath}: Breaking the storage bandwidth bottleneck in agentic
+  {LLM} inference.
+\newblock \emph{arXiv preprint arXiv:2602.21548}, 2026.
+
+\bibitem[Grattafiori et~al.(2024)Grattafiori, Dubey,
+  et~al.]{grattafiori2024llama3}
+Aaron Grattafiori, Abhimanyu Dubey, et~al.
+\newblock The {Llama 3} herd of models.
+\newblock \emph{arXiv preprint arXiv:2407.21783}, 2024.
+
+\bibitem[Hu et~al.(2022)Hu, Shen, Wallis, Allen-Zhu, Li, Wang, Wang, and
+  Chen]{hu2022lora}
+Edward~J. Hu, Yelong Shen, Phillip Wallis, Zeyuan Allen-Zhu, Yuanzhi Li, Shean
+  Wang, Lu~Wang, and Weizhu Chen.
+\newblock {LoRA}: Low-rank adaptation of large language models.
+\newblock \emph{International Conference on Learning Representations (ICLR)},
+  2022.
+
+\bibitem[Hu et~al.(2024)Hu, Wu, Zhu, Xianyu, Wang, Zhang, and
+  Cao]{hu2024openrlhf}
+Jian Hu, Xibin Wu, Zilin Zhu, Xianyu, Weixun Wang, Dehao Zhang, and Yu~Cao.
+\newblock {OpenRLHF}: An easy-to-use, scalable and high-performance {RLHF}
+  framework.
+\newblock \emph{arXiv preprint arXiv:2405.11143}, 2024.
+
+\bibitem[{Hugging Face}(2023)]{huggingface2023safetensors}
+{Hugging Face}.
+\newblock Safetensors: Simple, safe way to store and distribute tensors.
+\newblock \url{https://github.com/huggingface/safetensors}, 2023.
+
+\bibitem[Jiang et~al.(2024)Jiang, Lin, Zhong, Huang, Chen, Zhang, Peng, Li,
+  Xie, Nong, et~al.]{jiang2024megascale}
+Ziheng Jiang, Haibin Lin, Yinmin Zhong, Qi~Huang, Yangrui Chen, Zhi Zhang,
+  Yanghua Peng, Xiang Li, Cong Xie, Shibiao Nong, et~al.
+\newblock {MegaScale}: Scaling large language model training to more than
+  10,000 {GPUs}.
+\newblock In \emph{21st USENIX Symposium on Networked Systems Design and
+  Implementation (NSDI)}, pages 745--760, 2024.
+
+\bibitem[Johnson(1973)]{johnson1973binpacking}
+David~S. Johnson.
+\newblock Near-optimal bin packing algorithms.
+\newblock \emph{MIT Technical Report MAC-TR-109}, 1973.
+
+\bibitem[Krell et~al.(2021)Krell, Kosec, Perez, and
+  Fitzgibbon]{krell2021packing}
+Mario~Michael Krell, Matej Kosec, Sergio~P. Perez, and Andrew Fitzgibbon.
+\newblock Efficient sequence packing without cross-contamination: Accelerating
+  large language models without impacting performance.
+\newblock \emph{arXiv preprint arXiv:2107.02027}, 2021.
+
+\bibitem[Kwon et~al.(2023)Kwon, Li, Zhuang, Sheng, Zheng, Yu, Gonzalez, Zhang,
+  and Stoica]{kwon2023vllm}
+Woosuk Kwon, Zhuohan Li, Siyuan Zhuang, Ying Sheng, Lianmin Zheng, Cody~Hao Yu,
+  Joseph~E. Gonzalez, Hao Zhang, and Ion Stoica.
+\newblock Efficient memory management for large language model serving with
+  {PagedAttention}.
+\newblock In \emph{Proceedings of the 29th Symposium on Operating Systems
+  Principles (SOSP)}, pages 611--626, 2023.
+
+\bibitem[Liu et~al.(2024)Liu, Li, Cheng, Ray, Huang, Zhang, Du, Yao, Lu,
+  Ananthanarayanan, Maire, Hoffmann, Holtzman, and Jiang]{liu2024lmcache}
+Yuhan Liu, Hanchen Li, Yihua Cheng, Siddhant Ray, Yuyang Huang, Qizheng Zhang,
+  Kuntai Du, Jiayi Yao, Shan Lu, Ganesh Ananthanarayanan, Michael Maire, Henry
+  Hoffmann, Ari Holtzman, and Junchen Jiang.
+\newblock {CacheGen}: {KV} cache compression and streaming for fast large
+  language model serving.
+\newblock In \emph{Proceedings of the ACM SIGCOMM 2024 Conference}, pages
+  38--56, 2024.
+
+\bibitem[{Meta AI Systems Team}(2025)]{meta2025spdl}
+{Meta AI Systems Team}.
+\newblock {SPDL}: High-throughput, thread-based data loading for {PyTorch}.
+\newblock \emph{arXiv preprint arXiv:2504.20067}, 2025.
+
+\bibitem[Mohan et~al.(2021)Mohan, Phanishayee, and
+  Chidambaram]{mohan2021checkfreq}
+Jayashree Mohan, Amar Phanishayee, and Vijay Chidambaram.
+\newblock {CheckFreq}: Frequent, fine-grained {DNN} checkpointing.
+\newblock In \emph{19th USENIX Conference on File and Storage Technologies
+  (FAST)}, pages 203--216, 2021.
+
+\bibitem[Moritz et~al.(2018)Moritz, Nishihara, Wang, Tumanov, Liaw, Liang,
+  Elibol, Yang, Paul, Jordan, and Stoica]{moritz2018ray}
+Philipp Moritz, Robert Nishihara, Stephanie Wang, Alexey Tumanov, Richard Liaw,
+  Eric Liang, Melih Elibol, Zongheng Yang, William Paul, Michael~I. Jordan, and
+  Ion Stoica.
+\newblock {Ray}: A distributed framework for emerging {AI} applications.
+\newblock In \emph{13th USENIX Symposium on Operating Systems Design and
+  Implementation (OSDI)}, pages 561--577, 2018.
+
+\bibitem[O'Connor et~al.(2020)O'Connor, Aumasson, Neves, and
+  Wilcox-O'Hearn]{oconnor2020blake3}
+Jack O'Connor, Jean-Philippe Aumasson, Samuel Neves, and Zooko Wilcox-O'Hearn.
+\newblock {BLAKE3}: One function, fast everywhere.
+\newblock \url{https://github.com/BLAKE3-team/BLAKE3-specs}, 2020.
+
+\bibitem[Patel et~al.(2024)Patel, Choukse, Zhang, Shah, Goiri, Maleki, and
+  Bianchini]{patel2024splitwise}
+Pratyush Patel, Esha Choukse, Chaojie Zhang, Aashaka Shah, {\'I}{\~n}igo Goiri,
+  Saeed Maleki, and Ricardo Bianchini.
+\newblock {Splitwise}: Efficient generative {LLM} inference using phase
+  splitting.
+\newblock In \emph{51st Annual International Symposium on Computer Architecture
+  (ISCA)}, pages 118--132, 2024.
+
+\bibitem[{PyO3 Project Contributors}(2025)]{pyo32025}
+{PyO3 Project Contributors}.
+\newblock {PyO3}: Rust bindings for python.
+\newblock \url{https://github.com/PyO3/pyo3}, 2025.
+
+\bibitem[Qin et~al.(2025)Qin, Li, He, Zhang, Wu, Zheng, and
+  Xu]{qin2025mooncake}
+Ruoyu Qin, Zheming Li, Weiran He, Mingxing Zhang, Yongwei Wu, Weimin Zheng, and
+  Xinran Xu.
+\newblock {Mooncake}: A {KVCache}-centric disaggregated architecture for {LLM}
+  serving.
+\newblock In \emph{23rd USENIX Conference on File and Storage Technologies
+  (FAST)}, 2025.
+
+\bibitem[Rajbhandari et~al.(2020)Rajbhandari, Rasley, Ruwase, and
+  He]{rajbhandari2020zero}
+Samyam Rajbhandari, Jeff Rasley, Olatunji Ruwase, and Yuxiong He.
+\newblock {ZeRO}: Memory optimizations toward training trillion parameter
+  models.
+\newblock In \emph{Proceedings of the International Conference for High
+  Performance Computing, Networking, Storage and Analysis (SC)}, 2020.
+
+\bibitem[Shao et~al.(2024)Shao, Wang, Zhu, Xu, Song, Bi, Zhang, Zhang, Li, Wu,
+  and Guo]{shao2024deepseekmath}
+Zhihong Shao, Peiyi Wang, Qihao Zhu, Runxin Xu, Junxiao Song, Xiao Bi, Haowei
+  Zhang, Mingchuan Zhang, Y.~K. Li, Y.~Wu, and Daya Guo.
+\newblock {DeepSeekMath}: Pushing the limits of mathematical reasoning in open
+  language models.
+\newblock \emph{arXiv preprint arXiv:2402.03300}, 2024.
+
+\bibitem[Sheng et~al.(2025)Sheng, Zhang, Ye, Wu, Zhang, Zhang, Peng, Lin, and
+  Wu]{sheng2025verl}
+Guangming Sheng, Chi Zhang, Zilingfeng Ye, Xibin Wu, Wang Zhang, Ru~Zhang,
+  Yanghua Peng, Haibin Lin, and Chuan Wu.
+\newblock {HybridFlow}: A flexible and efficient {RLHF} framework.
+\newblock In \emph{Proceedings of the Twentieth European Conference on Computer
+  Systems (EuroSys)}, 2025.
+
+\bibitem[Shoeybi et~al.(2019)Shoeybi, Patwary, Puri, LeGresley, Casper, and
+  Catanzaro]{shoeybi2019megatron}
+Mohammad Shoeybi, Mostofa Patwary, Raul Puri, Patrick LeGresley, Jared Casper,
+  and Bryan Catanzaro.
+\newblock {Megatron-LM}: Training multi-billion parameter language models using
+  model parallelism.
+\newblock In \emph{arXiv preprint arXiv:1909.08053}, 2019.
+
+\bibitem[Zhang et~al.(2025)Zhang, Chen, et~al.]{distdl2025bugs}
+Wei Zhang, Liang Chen, et~al.
+\newblock An empirical study of bugs in distributed deep learning frameworks.
+\newblock \emph{arXiv preprint arXiv:2512.20345}, 2025.
+
+\bibitem[Zheng et~al.(2024)Zheng, Yin, Xie, Sun, Huang, Yu, Cao, Kozyrakis,
+  Stoica, Gonzalez, Barrett, and Sheng]{zheng2024sglang}
+Lianmin Zheng, Liangsheng Yin, Zhiqiang Xie, Chuyue Sun, Jeff Huang, Cody~Hao
+  Yu, Shiyi Cao, Christos Kozyrakis, Ion Stoica, Joseph~E. Gonzalez, Clark
+  Barrett, and Ying Sheng.
+\newblock {SGLang}: Efficient execution of structured language model programs.
+\newblock In \emph{Advances in Neural Information Processing Systems
+  (NeurIPS)}, 2024.
+
+\bibitem[Zhong et~al.(2024)Zhong, Liu, Chen, Hu, Zhu, Liu, Jin, and
+  Zhang]{zhong2024distserve}
+Yinmin Zhong, Shengyu Liu, Junda Chen, Jianbo Hu, Yibo Zhu, Xuanzhe Liu, Xin
+  Jin, and Hao Zhang.
+\newblock {DistServe}: Disaggregating prefill and decoding for
+  goodput-optimized large language model serving.
+\newblock In \emph{18th USENIX Symposium on Operating Systems Design and
+  Implementation (OSDI)}, pages 193--210, 2024.
+
+\end{thebibliography}

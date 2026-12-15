@@ -1,0 +1,159 @@
+\section{GIL-Free DataLoading, Sequence Packing, and Parallel Tokenization}
+\label{sec:dataloader}
+
+Host data-ingestion pipelines are the silent killer of training step times whenever token throughput scales past tens of thousands of tokens per second. PyTorch's canonical multi-process \texttt{DataLoader} works around CPython's GIL by forking $W$ worker processes, each inheriting a copy of the parent's Python object graph. As documented in Meta's SPDL study~\cite{meta2025spdl}, CPython's reference-counting writes trigger OS copy-on-write (CoW) page faults across all $W$ workers, inflating host RAM consumption by tens of gigabytes while spending substantial CPU time pickling and unpickling mini-batches across POSIX pipes.
+
+\subsection{Single-Process Lock-Free Prefetch Binary Shard Pipeline}
+
+WarpFabric's \texttt{BinaryShardDataset} (\texttt{dataloader.rs}) eliminates multiprocessing entirely. A pre-tokenized or fixed-record binary shard is opened once via read-only \texttt{mmap} wrapped in \texttt{Arc<Mmap>}. Deterministic epoch shuffling uses a zero-dependency \texttt{xorshift64*} Fisher--Yates permutation seeded by $(\text{seed}, \text{epoch})$:
+\begin{equation}
+  s_0 = \bigl(\text{seed} \cdot c_1 + (\text{epoch} + 1) \cdot c_2\bigr) \mathbin{|} 1, \qquad c_1 = \texttt{0x9E3779B97F4A7C15}, \; c_2 = \texttt{0xBF58476D1CE4E5B9},
+\end{equation}
+guaranteeing bitwise identical shuffle order across restarts and distributed ranks without instantiating heavy RNG objects.
+
+A single lightweight background Rust thread pops shuffled mini-batch index slices, allocates one contiguous batch buffer of size $B \cdot r$ bytes (where $r$ is \texttt{record\_bytes}), invokes Rayon's parallel disjoint-chunk gather across all CPU cores to copy records directly from the shared \texttt{mmap} into the contiguous buffer, and pushes the finished buffer into a bounded lock-free \texttt{crossbeam-channel} ring of depth $K$ (\texttt{prefetch\_batches}). On the Python side, iterating \texttt{WarpDataLoader} simply receives the pre-assembled buffer from the ring with zero \texttt{fork()}, zero \texttt{pickle}, and zero GIL contention (\Cref{fig:dataloader_pipe}).
+
+\begin{figure}[t]
+  \centering
+  \resizebox{\linewidth}{!}{%
+  \begin{tikzpicture}[
+    font=\small,
+    box/.style={draw=wfNavy, thick, rounded corners=2pt, fill=white, align=center, inner sep=5pt, minimum height=1.05cm},
+    ring/.style={draw=wfRust, thick, rounded corners=2pt, fill=wfRust!6, align=center, inner sep=5pt, minimum height=1.05cm},
+    arr/.style={-{Stealth[length=2.2mm]}, thick, color=wfNavy}
+  ]
+    \node[box, minimum width=2.7cm] (s1) {\textbf{Binary Shard}\\{\scriptsize Read-Only \texttt{Arc<Mmap>}}\\{\scriptsize $N \times r$ Bytes}};
+    \node[box, right=7mm of s1, minimum width=2.8cm] (s2) {\textbf{Epoch Shuffle}\\{\scriptsize \texttt{xorshift64*} Fisher-Yates}\\{\scriptsize Deterministic $(\text{seed}, e)$}};
+    \node[box, right=7mm of s2, minimum width=3.1cm, draw=wfTeal, fill=wfTeal!6] (s3) {\textbf{\color{wfTeal}Rayon Parallel Gather}\\{\scriptsize Disjoint \texttt{par\_chunks\_exact\_mut}}\\{\scriptsize Zero GIL $\cdot$ Zero Pickle}};
+    \node[ring, right=7mm of s3, minimum width=2.8cm] (s4) {\textbf{\color{wfRust}Prefetch Ring}\\{\scriptsize Bounded \texttt{crossbeam}}\\{\scriptsize Depth $K$ Batches}};
+    \node[box, right=7mm of s4, minimum width=2.6cm] (s5) {\textbf{Python Consumer}\\{\scriptsize Contiguous \texttt{memoryview}}\\{\scriptsize $\to$ \texttt{torch.frombuffer}}};
+
+    \draw[arr] (s1) -- (s2);
+    \draw[arr] (s2) -- (s3);
+    \draw[arr] (s3) -- (s4);
+    \draw[arr] (s4) -- (s5);
+  \end{tikzpicture}%
+  }
+  \caption{\textbf{Single-process GIL-free \texttt{WarpDataLoader} prefetch architecture.} By combining shared \texttt{Arc<Mmap>}, deterministic Fisher--Yates shuffling, Rayon parallel gather into contiguous slabs, and a bounded \texttt{crossbeam-channel} ring, WarpFabric achieves $5.69\times$ higher throughput than Python shuffled loading with zero \texttt{fork()} CoW RAM duplication.}
+  \label{fig:dataloader_pipe}
+\end{figure}
+
+\subsection{First-Fit Decreasing (FFD) Sequence Packing and Approximation Bound}
+
+In LLM supervised fine-tuning (SFT), reasoning RL, and multi-turn chat datasets, sequence lengths span two orders of magnitude (e.g., 48 to 3,800 tokens). Naive batching pads every sequence to $L_{\max} = 4{,}096$, wasting 75\%--93\% of compute on padding tokens. WarpFabric implements First-Fit Decreasing (FFD) bin packing~\cite{johnson1973binpacking,krell2021packing} directly in Rust (\Cref{alg:ffd}), emitting both packed sequences (either nested or as a single flat little-endian \texttt{u32} tensor buffer via \texttt{pack\_sequences\_flat}) and exact per-pack segment lengths compatible with FlashAttention variable-length attention (\texttt{cu\_seqlens}) so cross-document attention is strictly zero.
+
+\begin{algorithm}[t]
+\caption{Zero-Waste First-Fit Decreasing (FFD) Sequence Packer (\texttt{pack\_sequences\_flat})}
+\label{alg:ffd}
+\begin{algorithmic}[1]
+\Require Flat token buffer $T$, length array $\mathbf{\ell} = [\ell_0, \dots, \ell_{n-1}]$, bin capacity $L_{\max}$, pad token $p_{\text{pad}}$
+\Ensure Flat packed \texttt{u32} tensor buffer $P$ of shape $(m, L_{\max})$, segment boundary lists $\mathcal{S}$, utilization $U$
+\State Build indexed descriptors $I \gets [(i, \mathrm{off}_i, \min(\ell_i, L_{\max})) \text{ for } i \in 0..n]$
+\State Unstable-sort $I$ descending by effective length $\tilde{\ell}_i$ \Comment{$O(n \log n)$}
+\State Initialize bin slice lists $\mathcal{B} \gets [\,]$, remaining capacities $\mathbf{r} \gets [\,]$, segments $\mathcal{S} \gets [\,]$
+\ForAll{$(i, \mathrm{off}_i, \tilde{\ell}_i) \in I$}
+  \State Find smallest index $b$ with $\mathbf{r}[b] \ge \tilde{\ell}_i$
+  \If{such $b$ exists}
+    \State Append $(i, \mathrm{off}_i, \tilde{\ell}_i)$ to $\mathcal{B}[b]$; append $\tilde{\ell}_i$ to $\mathcal{S}[b]$; $\mathbf{r}[b] \gets \mathbf{r}[b] - \tilde{\ell}_i$
+  \Else
+    \State Open new bin: $\mathcal{B}.\text{push}([(i, \mathrm{off}_i, \tilde{\ell}_i)])$; $\mathcal{S}.\text{push}([\tilde{\ell}_i])$; $\mathbf{r}.\text{push}(L_{\max} - \tilde{\ell}_i)$
+  \EndIf
+\EndFor
+\State Allocate single flat \texttt{u32} buffer $P$ of length $|\mathcal{B}| \cdot L_{\max}$ initialized with $p_{\text{pad}}$
+\State Copy each bin's sequence slices contiguously into $P[b \cdot L_{\max} \dots]$
+\State $U \gets \frac{\sum_i \tilde{\ell}_i}{|\mathcal{B}| \cdot L_{\max}}$; $\text{Red} \gets \frac{n}{|\mathcal{B}|}$
+\State \Return $(P, \mathcal{S}, U, \text{Red})$
+\end{algorithmic}
+\end{algorithm}
+
+\begin{theorem}[Packing Density and Worst-Case Approximation Guarantee]
+\label{thm:ffd}
+For any multiset of $n$ sequences with lengths $\tilde{\ell}_i \in [1, L_{\max}]$, \Cref{alg:ffd} outputs $m = |\mathcal{B}|$ packs satisfying Johnson's classic tight FFD bound~\cite{johnson1973binpacking}:
+\begin{equation}
+  \mathrm{OPT} \;\le\; m \;\le\; \frac{11}{9}\,\mathrm{OPT} + \frac{6}{9}, \qquad \text{where } \mathrm{OPT} \ge \left\lceil \frac{1}{L_{\max}}\sum_{i=0}^{n-1} \tilde{\ell}_i \right\rceil,
+\end{equation}
+and achieves a multiplicative padding/FLOP reduction factor of $\mathrm{Red} = n / m$ relative to pad-to-$L_{\max}$ batching while preserving exact FlashAttention segment isolation via $\mathcal{S}$.
+\end{theorem}
+
+\Cref{fig:ffd_packing} presents live empirical measurements across four diverse 4,000-sequence length distributions packed into $L_{\max} = 4{,}096$: Uniform (64--1,536), Bimodal SFT/Chat, Heavy-Tail Agent CoT (Pareto), and Short Queries (32--512). Across all four regimes, WarpFabric achieves \textbf{98.75\%--99.91\% real token utilization} and eliminates \textbf{5.15$\times$ to 15.04$\times$} of padding waste in just 6.1--17.3\,ms.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\linewidth]{figures/fig_ffd_packing.pdf}
+  \caption{\textbf{Empirical FFD sequence packing across four realistic 4,000-sequence length distributions ($L_{\max}=4{,}096$).} (a)~WarpFabric lifts real token utilization from 6.6\%--19.4\% (naive padding) to \textbf{98.75\%--99.91\%}. (b)~Effective padding and attention FLOP reduction ranges from $5.15\times$ (Uniform) to $15.04\times$ (Short Queries).}
+  \label{fig:ffd_packing}
+\end{figure}
+
+\subsection{Parallel Lossless Byte-Level Subword Tokenizer}
+
+To support rapid host-side tokenization for dataset preprocessing and prompt-block hashing without external vocabulary files, \texttt{WarpTokenizer} provides a lossless byte-fallback longest-match encoder over a built-in 256-byte base alphabet augmented with common code/prose subword tokens. Because every byte $0..255$ has an identity fallback ID, encoding and decoding satisfy exact bijectivity $\mathrm{decode}(\mathrm{encode}(x)) = x$ for arbitrary UTF-8 or binary strings. Releasing Python's GIL and parallelizing across documents via Rayon's \texttt{par\_iter()} yields an \textbf{18.83$\times$ median speedup} over pure Python ($12.74$\,ms vs.\ $239.91$\,ms for 2,500 code/text documents on 2 vCPUs).
+
+% ============================================================================
+\section{Static Pre-Flight Zero-OOM 5D Parallelism Planner}
+\label{sec:planner}
+
+In the 849-bug distributed training taxonomy~\cite{distdl2025bugs}, 32\% of production failures stem from misconfigured parallelism or memory sizing, typically discovered only after queuing for scarce multi-node GPUs, loading tens of gigabytes of weights, and crashing with \texttt{torch.cuda.OutOfMemoryError} on step~1. WarpFabric's \texttt{planner.rs} solves this statically in under a millisecond—before a single GPU is allocated—by analytically modeling all five parallelism dimensions $(D_P, T_P, P_P, C_P, E_P)$, attention KV architectures (MHA/GQA vs.\ DeepSeek MLA), ZeRO/FSDP sharding stages, LoRA adapter rank fractions, and synchronous checkpoint write stalls.
+
+\subsection{Exact Attention KV Footprint: GQA vs.\ DeepSeek MLA}
+
+A critical mistake in legacy VRAM calculators is assuming every Transformer uses standard Multi-Head Attention (MHA) or Grouped-Query Attention (GQA)~\cite{ainslie2023gqa}. DeepSeek-V2/V3~\cite{deepseek2024v2,deepseek2024v3} replaces explicit $K, V$ head caches with Multi-Head Latent Attention (MLA), storing only a compressed joint KV latent vector of rank $r_{\text{kv}} = 512$ plus a decoupled rotary positional key of dimension $d_{\text{rope}} = 64$ per layer. \texttt{ModelSpec::kv\_bytes\_per\_token} computes the exact per-token KV footprint $b_{\text{kv}}$ at element precision $e_{\text{kv}} \in \{4, 2, 1, 0.5625\}$ bytes (where 4-bit quantization includes $\approx 12.5\%$ block-scale metadata overhead, $0.5625$\,B/elem):
+\begin{equation}
+  \label{eq:kv_bytes}
+  b_{\text{kv}} = \begin{cases}
+    2 \cdot L \cdot H_{\text{kv}} \cdot d_{\text{head}} \cdot e_{\text{kv}}, & \text{for MHA / GQA},\\[4pt]
+    L \cdot \bigl(r_{\text{kv}} + d_{\text{rope}}\bigr) \cdot e_{\text{kv}}, & \text{for DeepSeek MLA}.
+  \end{cases}
+\end{equation}
+Evaluating \Cref{eq:kv_bytes} immediately explains why MLA transforms long-context serving economics: Llama-3.3-70B (GQA, $L=80, H_{\text{kv}}=8, d_{\text{head}}=128$, FP16) consumes $327{,}680$\,B/token, whereas DeepSeek-V3-671B ($9.5\times$ more total parameters, MLA, $L=61, r_{\text{kv}}=512, d_{\text{rope}}=64$, FP8) consumes only $35{,}136$\,B/token---a \textbf{9.33$\times$ reduction in KV cache per token}.
+
+\subsection{Inference and 5D Training Memory Equations}
+
+Let $G = N_{\text{nodes}} \cdot G_{\text{node}}$ be the total GPU count, $\Phi$ the total parameter count, $e_w$ weight precision bytes, $S$ sequence length, $B$ batch size, and $O_{\text{rt}} = 1.5$\,GiB the CUDA context and cuBLAS/NCCL workspace allowance.
+
+\paragraph{Inference Sizing (\texttt{plan\_inference}).}
+WarpFabric automatically selects an intra-node Tensor Parallelism degree $T_P \in \{1, 2, 4, 8\}$ and inter-node Pipeline/Expert Parallelism $(P_P, E_P)$ such that model weights shard across $T_P \cdot P_P$ GPUs while KV cache distributes across active serving replicas $D_P = G / (T_P \cdot P_P)$:
+\begin{equation}
+  M_{\text{inf}}^{\text{GPU}} = \underbrace{\frac{\Phi \cdot e_w}{T_P \cdot P_P \cdot 2^{30}}}_{\text{Weights}} + \underbrace{\frac{B \cdot S \cdot b_{\text{kv}}}{G \cdot 2^{30}}}_{\text{KV Cache}} + \underbrace{M_{\text{act}}^{\text{inf}}}_{\text{Scratch}} + O_{\text{rt}}.
+\end{equation}
+
+\paragraph{Training Sizing (\texttt{plan\_training}).}
+For full fine-tuning or LoRA~\cite{hu2022lora} training under ZeRO/FSDP stage $z \in \{0, 1, 2, 3\}$~\cite{rajbhandari2020zero}, let $\alpha_{\text{train}} \in (0, 1]$ denote the trainable parameter fraction ($\alpha_{\text{train}} = 1$ for full fine-tuning; for LoRA rank $r$, $\alpha_{\text{train}} = \min(1, 2 \cdot 4 L \cdot H_{\text{dim}} \cdot r / \Phi)$). Mixed-precision AdamW stores FP32 master weights ($4$\,B) plus first and second moments ($4 + 4$\,B), totaling $12$\,B per trainable parameter, alongside BF16/FP16 gradients ($2$\,B):
+\begin{align}
+  M_w &= \frac{\Phi \cdot e_w}{\sigma_w(z) \cdot 2^{30}}, &
+  M_g &= \frac{\alpha_{\text{train}} \Phi \cdot 2}{\sigma_g(z) \cdot 2^{30}}, &
+  M_{\text{opt}} &= \frac{\alpha_{\text{train}} \Phi \cdot 12}{\sigma_o(z) \cdot 2^{30}},
+\end{align}
+where the sharding divisors satisfy $\sigma_o(z) = G$ for $z \ge 1$ ($1$ otherwise), $\sigma_g(z) = G$ for $z \ge 2$ ($1$ otherwise), and $\sigma_w(z) = G$ for $z = 3$ ($1$ otherwise). With FlashAttention selective activation checkpointing enabled, peak activation memory scales linearly with layer count rather than quadratically in $S$: $M_{\text{act}} \approx L \cdot B_{\mu} \cdot S \cdot H_{\text{dim}} \cdot c_{\text{ckpt}} / (T_P \cdot 2^{30})$.
+
+\paragraph{Synchronous Checkpoint Stall Quantification.}
+Beyond peak VRAM, \texttt{plan\_training} computes the total checkpoint byte footprint $C_{\text{ckpt}} = \Phi \cdot e_w + \alpha_{\text{train}} \Phi \cdot 12$ and estimates the cluster-wide freeze duration $t_{\text{stall}} = C_{\text{ckpt}} / R_{\text{storage}}$ at storage write bandwidth $R_{\text{storage}}$ (default $2.0$\,GB/s). For full BF16 training of Llama-3.3-70B, $t_{\text{stall}} = 460.3$\,s ($7.7$\,minutes per synchronous save!), flagging the exact risk of synchronous checkpointing~\cite{mohan2021checkfreq} prior to launch.
+
+\begin{table}[t]
+  \centering
+  \caption{\textbf{Exact pre-flight inference memory plans generated by \texttt{warpfabric plan} across all seven built-in frontier model presets.} All memory values are binary GiB per GPU.}
+  \label{tab:planner_presets}
+  \footnotesize
+  \setlength{\tabcolsep}{4pt}
+  \resizebox{\linewidth}{!}{%
+  \begin{tabular}{@{}lrrccrrrrr@{}}
+    \toprule
+    \textbf{Model Preset} & \textbf{Params} & \textbf{GPUs} & \textbf{W / KV} & \textbf{Batch $\times$ Seq} & \textbf{KV B/tok} & \textbf{W/GPU} & \textbf{KV/GPU} & \textbf{Total} & \textbf{OOM?} \\
+    \midrule
+    Llama-3.1-8B (GQA) & 8.03B & 1$\times$24G & BF16 / FP16 & $4 \times 8\text{K}$ & 131,072 & 14.96 & 4.00 & 20.46 & No \\
+    Qwen3-32B (GQA) & 32.8B & 1$\times$80G & BF16 / FP16 & $4 \times 8\text{K}$ & 262,144 & 61.09 & 8.00 & 70.60 & No \\
+    Llama-3.3-70B (GQA) & 70.6B & 4$\times$80G & BF16 / FP16 & $8 \times 16\text{K}$ & 327,680 & 32.88 & 10.00 & 44.38 & No \\
+    Mixtral-8x22B (MoE) & 141.0B & 4$\times$80G & FP8 / FP8 & $8 \times 16\text{K}$ & 114,688 & 32.83 & 3.50 & 37.83 & No \\
+    Qwen3-235B-A22B (MoE) & 235.0B & 8$\times$80G & FP8 / FP8 & $16 \times 32\text{K}$ & 96,256 & 54.72 & 11.75 & 67.97 & No \\
+    Llama-3.1-405B (GQA) & 405.0B & 16$\times$80G & FP8 / FP8 & $16 \times 32\text{K}$ & 258,048 & 47.15 & 15.75 & 64.40 & No \\
+    DeepSeek-V3-671B (MLA) & 671.0B & 16$\times$80G & FP8 / FP8 & $32 \times 32\text{K}$ & 35,136 & 39.06 & 2.14 & 42.71 & No \\
+    \bottomrule
+  \end{tabular}%
+  }
+\end{table}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\linewidth]{figures/fig_planner_models.pdf}
+  \caption{\textbf{Static pre-flight Zero-OOM VRAM plans computed directly by \texttt{warpfabric-core}.} (a)~Per-GPU inference breakdown across all seven frontier model presets (\Cref{tab:planner_presets}), highlighting DeepSeek-V3's $9.3\times$ smaller KV footprint under MLA. (b)~Training memory reduction on Llama-3.1-8B (ZeRO-0 OOM at 127.9\,GiB $\to$ ZeRO-3 safe at 23.2\,GiB) and Llama-3.3-70B (32-GPU full ZeRO-3 at 39.0\,GiB vs.\ 8-GPU LoRA-64 at 26.2\,GiB).}
+  \label{fig:planner_models}
+\end{figure}

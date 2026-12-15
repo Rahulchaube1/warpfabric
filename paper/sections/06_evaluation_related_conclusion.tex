@@ -1,0 +1,147 @@
+\section{Comprehensive Empirical Evaluation}
+\label{sec:evaluation}
+
+We design our evaluation around strict reproducibility and methodological transparency. Rather than reporting cherry-picked best-of-one timings or unverified GPU extrapolations, every empirical measurement in this section was executed live on real hardware with $n=7$ repeated trials, reporting median, standard deviation, and 95th-percentile (p95) latency alongside exact reproduction scripts shipped in the repository.
+
+\subsection{Experimental Testbed and Methodology}
+
+All host benchmarks were executed on a Linux \texttt{x86\_64} virtual machine (kernel \texttt{6.18.65}, Ubuntu~24.04, glibc~2.39) provisioned with \textbf{2 logical vCPUs} and \textbf{7.8\,GiB RAM}, running \texttt{rustc 1.100.0} (\texttt{--release}, \texttt{opt-level=3}, \texttt{lto="thin"}, \texttt{codegen-units=1}), CPython \texttt{3.12.16}, and \texttt{warpfabric v0.1.0}. All Python baselines use standard library C-accelerated primitives where available (\texttt{hashlib.sha256}, \texttt{struct}, \texttt{json}, \texttt{bytearray}, \texttt{file.read}) so comparisons measure true systems overhead rather than artificially weak Python code. Note that because Rayon scales parallel work across CPU cores while CPython remains serialized by the GIL, multi-core workloads (tokenization, binary shard gather, contiguous Safetensors streaming) represent a \emph{conservative lower bound} on 2~vCPUs and scale further on 32--128 core production AI servers.
+
+\subsection{End-to-End Python Binding Head-to-Head Evaluation}
+
+\Cref{tab:h2h_eval} summarizes all six Python-vs-WarpFabric benchmarks across $n=7$ trials, visualized alongside our FFI architecture ablation in \Cref{fig:summary_speedups}. Every subsystem achieves a statistically consistent speedup with low variance:
+
+\begin{table}[t]
+  \centering
+  \caption{\textbf{End-to-end Python binding evaluation ($n=7$ trials on 2-vCPU Linux host, CPython 3.12.16).} Values report median $\pm$ standard deviation and p95 latency in milliseconds.}
+  \label{tab:h2h_eval}
+  \footnotesize
+  \setlength{\tabcolsep}{4pt}
+  \resizebox{\linewidth}{!}{%
+  \begin{tabular}{@{}lrrrrr@{}}
+    \toprule
+    \textbf{Benchmark Workload} & \textbf{Python Med $\pm$ $\sigma$} & \textbf{Py p95} & \textbf{WarpFabric Med $\pm$ $\sigma$} & \textbf{WF p95} & \textbf{Speedup} \\
+    \midrule
+    Safetensors Zero-Copy (128\,MiB, skip opt.) & $45.55 \pm 0.68$\,ms & 46.50\,ms & $0.202 \pm 0.032$\,ms & 0.258\,ms & \textbf{225.9$\times$} \\
+    Safetensors Zero-Copy (64\,MiB, warm cache) & $11.87 \pm 3.77$\,ms & 19.62\,ms & $0.199 \pm 0.011$\,ms & 0.214\,ms & \textbf{59.6$\times$} \\
+    Batch Tokenization (2,500 docs, lossless) & $239.91 \pm 13.65$\,ms & 269.76\,ms & $12.74 \pm 7.96$\,ms & 26.78\,ms & \textbf{18.83$\times$} \\
+    FFD Sequence Packing (5,000 seqs $\to$ 4K) & $242.52 \pm 12.51$\,ms & 247.15\,ms & $31.21 \pm 11.00$\,ms & 60.30\,ms & \textbf{7.77$\times$} \\
+    Shuffled Binary DataLoader (32\,MiB, B=64) & $107.73 \pm 6.16$\,ms & 120.41\,ms & $18.95 \pm 7.03$\,ms & 35.74\,ms & \textbf{5.69$\times$} \\
+    KV Prefix Block Hashing (64K toks / 1,024 blk) & $2.29 \pm 0.07$\,ms & 2.45\,ms & $0.51 \pm 0.07$\,ms & 0.67\,ms & \textbf{4.47$\times$} \\
+    Prefix + DualPath Router (5,000 req, 16w) & $264.98 \pm 16.24$\,ms & 306.82\,ms & $134.86 \pm 3.17$\,ms & 141.78\,ms & \textbf{1.96$\times$} \\
+    \bottomrule
+  \end{tabular}%
+  }
+\end{table}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\linewidth]{figures/fig_summary_speedups.pdf}
+  \caption{\textbf{Master empirical performance summary ($n=7$ trials, 2-vCPU Linux VM).} (a)~Log-scale end-to-end speedups across all six Python binding workloads. (b)~FFI architecture ablation on 64\,MiB Safetensors loading, showing why zero-copy Buffer Protocol views ($0.20$\,ms) outperform full parallel buffer copies ($45.85$\,ms) and Python sequential reads ($11.87$\,ms).}
+  \label{fig:summary_speedups}
+\end{figure}
+
+\subsection{Safetensors Shard Size Sweep and FFI Ablation}
+
+\Cref{tab:st_sweep} details the full 4--128\,MiB scaling sweep. Two engineering insights stand out. First, pure Python read time scales linearly with active payload bytes ($0.70 \to 45.55$\,ms), whereas \texttt{MmapTensorView} stays nearly flat ($0.126 \to 0.202$\,ms), because \texttt{open()} validates JSON offsets once and \texttt{PyBuffer\_FillInfo} exports raw read-only virtual pointers without touching payload memory. Note also that cold first-open timings (as in \texttt{benchmarks/run\_benchmarks.py}, $33.87$\,ms vs.\ $0.26$\,ms = $131.96\times$ at 64\,MiB) exhibit even larger speedups than repeated warm-cache trials ($11.87$\,ms vs.\ $0.199$\,ms = $59.6\times$). Second, comparing \texttt{wf\_stream} (parallel copy into freshly zero-filled \texttt{PyBytes}) against \texttt{wf\_mmap} demonstrates our FFI ablation cleanly: on host memory, eliminating copies dominates parallelizing copies by over two orders of magnitude.
+
+\begin{table}[t]
+  \centering
+  \caption{\textbf{Safetensors selective loading sweep across 4--128\,MiB shards ($n=7$ warm-cache trials, 25\% optimizer tensors skipped).}}
+  \label{tab:st_sweep}
+  \footnotesize
+  \begin{tabular}{@{}rrrrrrr@{}}
+    \toprule
+    \textbf{Total Shard} & \textbf{Active Bytes} & \textbf{Python Read} & \textbf{WF Stream Copy} & \textbf{WF Zero-Copy \texttt{mmap}} & \textbf{\texttt{mmap} Speedup} \\
+    \midrule
+    4\,MiB & 3\,MiB & $0.70 \pm 0.63$\,ms & 8.10\,ms & $0.126 \pm 0.030$\,ms & \textbf{5.6$\times$} \\
+    16\,MiB & 12\,MiB & $2.98 \pm 5.47$\,ms & 3.87\,ms & $0.181 \pm 0.053$\,ms & \textbf{16.4$\times$} \\
+    32\,MiB & 24\,MiB & $6.10 \pm 1.81$\,ms & 8.91\,ms & $0.187 \pm 0.023$\,ms & \textbf{32.6$\times$} \\
+    64\,MiB & 48\,MiB & $11.87 \pm 3.77$\,ms & 45.85\,ms & $0.199 \pm 0.011$\,ms & \textbf{59.6$\times$} \\
+    128\,MiB & 96\,MiB & $45.55 \pm 0.68$\,ms & 91.85\,ms & $0.202 \pm 0.032$\,ms & \textbf{225.9$\times$} \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\subsection{FFD Sequence Packing Across Heterogeneous Length Distributions}
+
+\Cref{tab:ffd_dist} confirms that FFD packing effectiveness is not an artifact of uniform synthetic lengths. Across Uniform, Bimodal SFT/Chat, Heavy-Tail Agent CoT (Pareto), and Short Query workloads (4,000 sequences each, $L_{\max}=4{,}096$), WarpFabric sustains 98.75\%--99.91\% real token density while eliminating 5.15$\times$--15.04$\times$ of padding waste in 6.1--17.3\,ms.
+
+\begin{table}[t]
+  \centering
+  \caption{\textbf{Empirical FFD sequence packing across four 4,000-sequence length distributions ($L_{\max}=4{,}096$).}}
+  \label{tab:ffd_dist}
+  \footnotesize
+  \begin{tabular}{@{}lrrrrr@{}}
+    \toprule
+    \textbf{Distribution (4,000 Sequences)} & \textbf{Mean Len} & \textbf{Output Packs} & \textbf{Token Util.} & \textbf{Padding Reduction} & \textbf{Pack Time} \\
+    \midrule
+    Uniform (64--1,536) & 795 & 777 & \textbf{99.89\%} & 5.15$\times$ & 17.26\,ms \\
+    Bimodal (70\% short / 30\% long) & 730 & 714 & \textbf{99.78\%} & 5.60$\times$ & 16.37\,ms \\
+    Heavy-Tail (Pareto Agent CoT) & 387 & 383 & \textbf{98.75\%} & 10.44$\times$ & 8.76\,ms \\
+    Short Queries (32--512) & 272 & 266 & \textbf{99.91\%} & \textbf{15.04$\times$} & 6.14\,ms \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\subsection{Native Rust Core Micro-Benchmarks}
+
+To isolate native Rust performance from Python call overhead, \Cref{tab:rust_bench} reports live measurements from \texttt{warpfabric bench} (invoking \texttt{warpfabric-core} directly). Sub-microsecond operations—92--114\,ns KV-cache hits, 29.4\,ns atomic LoRA snapshot reads, and 132\,ns slab allocation/free cycles—confirm that the Rust core imposes negligible control-plane latency even at tens of thousands of requests per second.
+
+\begin{table}[t]
+  \centering
+  \caption{\textbf{Native Rust core micro-benchmarks executed via \texttt{warpfabric bench} (2-vCPU Linux VM, \texttt{--release}).}}
+  \label{tab:rust_bench}
+  \footnotesize
+  \begin{tabular}{@{}llrr@{}}
+    \toprule
+    \textbf{Rust Core Subsystem} & \textbf{Measured Workload} & \textbf{Elapsed} & \textbf{Throughput / Key Property} \\
+    \midrule
+    \texttt{SlabAllocator} & 10,000 mixed-size alloc + free churn & 2.65\,ms & \textbf{7,536,042 ops/s} $\cdot$ 0.0\% frag \\
+    \texttt{TieredKvCache} (hash) & 64K-token BLAKE3 chain (1,024 blocks) & 1.62\,ms & \textbf{40.5M tokens/s} \\
+    \texttt{TieredKvCache} (RAM) & 10,240 zero-copy RAM block hits & 1.17\,ms & \textbf{114\,ns/hit} (8.75M hits/s) \\
+    \texttt{pack\_sequences} & 5,000 variable seqs $\to$ 993 packs & 17.51\,ms & \textbf{99.9\% util} (5.04$\times$ less pad) \\
+    \texttt{WarpTokenizer} & 2,000 code/text docs (parallel) & 12.86\,ms & \textbf{13.3\,MB/s} (2 vCPUs, lossless) \\
+    \texttt{AtomicWeightStore} (swap) & 4\,MiB BLAKE3-verified LoRA swap & 4.70\,ms & Zero rollout aborts \\
+    \texttt{AtomicWeightStore} (read) & 100,000 consistent snapshot reads & 2.94\,ms & \textbf{29.4\,ns/read} (34.0M reads/s) \\
+    \texttt{PrefixDualPathRouter} & 10,000 disaggregated P/D routes & 244.13\,ms & \textbf{24.4\,$\mu$s/req} (40,961 req/s) \\
+    \texttt{SafetensorsMmap} & 64\,MiB parallel contiguous stream copy & 42.54\,ms & \textbf{1.47\,GB/s} (2 vCPUs) \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\subsection{Threats to Validity and Hardware Scope}
+
+In keeping with rigorous systems reporting, we highlight four explicit scope boundaries:
+\begin{enumerate}[leftmargin=1.5em]
+  \item \textbf{Host CPU vs.\ Multi-Node GPU Validation:} All empirical timings in \Cref{tab:h2h_eval,tab:st_sweep,tab:ffd_dist,tab:rust_bench} were measured on a 2-vCPU Linux host. Multi-GPU VRAM plans (\Cref{sec:planner}) and DualPath Equation~9 surfaces (\Cref{sec:vtm}) are exact analytical models validated by unit tests and literature equations~\cite{deepseek2026dualpath}, not physical 16-GPU H100 cluster traces.
+  \item \textbf{Buffer Protocol Mapping vs.\ Page Faulting:} \texttt{MmapTensorView} defers OS page faults until the consumer touches tensor bytes; our benchmark touches the first and last byte of every active tensor to verify live mapping. Workloads that sequentially read 100\% of a cold 100\,GiB checkpoint from NVMe remain bounded by physical storage bandwidth, though skipping optimizer states still yields proportional I/O savings.
+  \item \textbf{Modular KV Reuse Assumptions:} \Cref{prop:modular_survival} quantifies hash-key survival; applying modular cached KV blocks inside an attention kernel requires position re-indexing (RoPE offset adjustment) or cross-chunk attention blending in the inference engine.
+  \item \textbf{Tokenizer Scope:} \texttt{WarpTokenizer} implements a lossless byte-fallback longest-match encoder rather than full BPE merge-rank parity with GPT-4/Llama tiktoken vocabularies; it is intended for fast host preprocessing and synthetic/code indexing rather than drop-in replacement of model-specific BPE vocabularies.
+\end{enumerate}
+
+% ============================================================================
+\section{Related Work}
+\label{sec:related}
+
+\paragraph{Checkpoint Serialization and Streaming.}
+Hugging Face \texttt{safetensors}~\cite{huggingface2023safetensors} established the safe zero-copy binary tensor format that WarpFabric implements and extends with predicate-pushed prefix skipping, 64-byte aligned parallel contiguous staging, and direct CPython Buffer Protocol views (\texttt{MmapTensorView}) integrated with our planner and CLI inspector.
+
+\paragraph{KV-Cache Management and Disaggregated Serving.}
+vLLM~\cite{kwon2023vllm} pioneered virtual-memory-style PagedAttention on GPU HBM; SGLang~\cite{zheng2024sglang} introduced RadixAttention prefix trees; DistServe~\cite{zhong2024distserve} and Splitwise~\cite{patel2024splitwise} demonstrated Prefill/Decode disaggregation; LMCache~\cite{liu2024lmcache} and Mooncake~\cite{qin2025mooncake} extended KV caching to distributed DRAM/NVMe tiers; and DeepSeek DualPath~\cite{deepseek2026dualpath} broke prefill storage NIC bottlenecks by pooling decode SNICs over RDMA. WarpFabric complements these serving engines by providing an embeddable, GIL-free Rust RAM$\leftrightarrow$NVMe KV fabric with dual prefix/modular hashing, DualPath Eq.~9 analysis, and sub-30\,$\mu$s prefix-affinity routing.
+
+\paragraph{High-Throughput Data Loading and Sequence Packing.}
+PyTorch \texttt{DataLoader}~\cite{ansel2024pytorch2} suffers from multiprocessing fork/pickle costs; Meta's SPDL~\cite{meta2025spdl} demonstrated dramatic gains via thread-based loading, and Krell et al.~\cite{krell2021packing} established non-cross-contaminating sequence packing. WarpFabric brings lock-free \texttt{mmap} shard prefetching, FFD packing with exact \texttt{cu\_seqlens} emission, and parallel tokenization into a single zero-GIL Rust library.
+
+\paragraph{Distributed Training, Async RL, and Cluster Diagnostics.}
+ZeRO~\cite{rajbhandari2020zero}, Megatron-LM~\cite{shoeybi2019megatron}, Ray~\cite{moritz2018ray}, OpenRLHF~\cite{hu2024openrlhf}, and veRL/HybridFlow~\cite{sheng2025verl} power large-scale distributed training and RLHF, while CheckFreq~\cite{mohan2021checkfreq} and MegaScale~\cite{jiang2024megascale} target checkpoint stalls and cluster reliability. WarpFabric provides lightweight, pre-flight static 5D Zero-OOM planning, bounded TIS+OPSM rollout synchronization, BLAKE3 atomic LoRA swapping, and zero-daemon Linux \texttt{sysfs} hardware triage that integrate smoothly alongside any of these frameworks.
+
+% ============================================================================
+\section{Limitations, Roadmap, and Conclusion}
+\label{sec:conclusion}
+
+\paragraph{Current Limitations and Future Work.}
+WarpFabric v0.1.0 intentionally focuses on portable, zero-CUDA host systems plumbing so every module compiles and tests cleanly across Linux, macOS Apple Silicon, and Windows. Our public roadmap targets four concrete extensions for v0.2.0--v0.3.0: (1)~optional Linux \texttt{io\_uring} asynchronous NVMe spillover and NVIDIA GPUDirect Storage (GDS) hooks for direct NVMe$\to$HBM KV transfers; (2)~Python~3.14 wheel support via PyO3~0.25+ and \texttt{abi3-py311} stable-ABI packaging; (3)~direct \texttt{vLLM} / \texttt{SGLang} KV-connector integration tests on multi-GPU H100/B200 hardware with community benchmark submissions; and (4)~expanded model presets (Gemma~3, Qwen~3, Mistral Small~3) and continuous-time checkpoint overlap modeling.
+
+\paragraph{Conclusion.}
+As accelerator FLOPs continue to outpace host I/O and Python control-plane scalability, the decisive leverage in AI infrastructure lies in collapsing fragmented, copy-heavy Python glue into unified, memory-safe native systems software. WarpFabric demonstrates that a single zero-GIL Rust core with zero-copy Buffer Protocol Python bindings and a static CLI can deliver order-of-magnitude speedups across checkpoint mapping ($5.6\times$--$225.9\times$), tokenization ($18.83\times$), FFD sequence packing ($7.77\times$, 99.9\% utilization), binary shard loading ($5.69\times$), and BLAKE3 prefix hashing ($4.47\times$), while providing formal 0\%-fragmentation slab allocation, modular KV survival, pre-flight 5D OOM verification, BLAKE3-verified atomic RL LoRA sync, and hardware-truth cluster diagnostics. WarpFabric v0.1.0 is open-source under MIT / Apache-2.0 and immediately installable worldwide via PyPI, crates.io, Docker, Homebrew, Scoop, and Nix.

@@ -1,0 +1,121 @@
+\section{Asynchronous RL Rollout Synchronization and Atomic Weight Swapping}
+\label{sec:rlsync}
+
+Post-training reasoning and agentic models with Group Relative Policy Optimization (GRPO)~\cite{shao2024deepseekmath} or asynchronous PPO breaks the classical assumption of homogeneous mini-batches. Because long-horizon chain-of-thought (CoT) and tool-use trajectories vary from 500 tokens to 32,768+ tokens, synchronous RL loops force the training fleet to idle until the single longest rollout completes---often leaving 60\%+ of training GPU-hours dark~\cite{sheng2025verl,hu2024openrlhf}. Decoupling rollout generators from learners via an asynchronous queue restores utilization, but introduces two systems hazards: (i)~off-policy gradient instability from stale trajectories, and (ii)~rollout aborts or torn reads during parameter broadcasts. WarpFabric's \texttt{rl\_sync.rs} eliminates both hazards.
+
+\subsection{Per-Token Version Tracking and Hybrid TIS+OPSM Staleness Control}
+
+Each \texttt{RolloutSample} stored in WarpFabric's bounded \texttt{AsyncRolloutBuffer} carries an explicit per-token policy version array $\mathbf{v} = [v_0, v_1, \dots, v_{T-1}]$ alongside recorded generation log-probabilities $\log \pi_{\text{old}}(y_t \mid x, y_{<t})$. Crucially, tagging versions \emph{per token} rather than per trajectory allows a 32K-token CoT generation to seamlessly absorb a mid-sequence weight update without aborting and discarding thousands of already-decoded tokens.
+
+\texttt{AsyncRolloutBuffer} enforces a three-layer staleness defense:
+\begin{enumerate}[leftmargin=1.5em]
+  \item \textbf{Hard Bounded-Lag Pruning:} Let $v_{\text{cur}}$ be the trainer's atomic policy version (\texttt{AtomicU64}, \texttt{Acquire}/\texttt{Release}) and $\Delta_{\max}$ the configured maximum lag (\texttt{max\_staleness}). Any sample whose oldest token version $v_{\min} = \min_t v_t$ satisfies $v_{\text{cur}} - v_{\min} > \Delta_{\max}$ is rejected at \texttt{push()}, pruned immediately upon \texttt{advance\_policy\_version()}, and double-checked at \texttt{pop\_batch()}. If the ring reaches capacity, the oldest queued trajectory is evicted (\texttt{pop\_front}) so inference engines never deadlock waiting on a slow learner.
+  \item \textbf{Truncated Importance Sampling (TIS):} For surviving tokens, the importance ratio is clipped in log-space to prevent floating-point overflow and variance explosion:
+  \begin{equation}
+    \tilde{\rho}_t = \min\!\Bigl(\rho_{\text{cap}},\; \exp\bigl(\mathrm{clamp}(\log \pi_\theta(y_t) - \log \pi_{\text{old}}(y_t),\; -20,\; 20)\bigr)\Bigr).
+  \end{equation}
+  \item \textbf{Off-Policy Sequence Masking (OPSM):} Empirical asynchronous RL studies show that negative-advantage ($A < 0$) off-policy updates disproportionately destabilize entropy collapse. When \texttt{enable\_opsm} is active, WarpFabric zeroes the gradient weight for every off-policy token carrying negative advantage:
+  \begin{equation}
+    \label{eq:tis_opsm}
+    w_t = \begin{cases}
+      0, & \text{if } v_{\text{cur}} > v_t \text{ and } A < 0,\\
+      \tilde{\rho}_t, & \text{otherwise.}
+    \end{cases}
+  \end{equation}
+\end{enumerate}
+
+\subsection{BLAKE3-Verified Atomic Double-Buffered LoRA/MoE Swapper}
+
+Broadcasting full 70B--671B FP16 checkpoints over NCCL stalls serving engines for 100--500\,ms. For LoRA~\cite{hu2022lora} and MoE-LoRA post-training (where active adapter deltas total only 4--64\,MiB), \texttt{AtomicWeightStore} packages delta tensors into a contiguous \texttt{WeightDeltaPacket} authenticated with a 256-bit BLAKE3 digest~\cite{oconnor2020blake3} (\Cref{alg:atomic_lora}). On publication, the store verifies the BLAKE3 checksum \emph{before} constructing an immutable \texttt{Arc<PolicySnapshot>} and atomically swapping the pointer inside a \texttt{parking\_lot::RwLock}. Concurrent decode workers call \texttt{read\_snapshot()} to clone the \texttt{Arc} handle in \textbf{29.4\,ns} (34.0M reads/sec in native Rust), guaranteeing that in-flight forward passes never observe torn half-updated layers while rejecting corrupted network frames before they reach model memory (\Cref{fig:rl_staleness}).
+
+\begin{algorithm}[t]
+\caption{BLAKE3-Verified Atomic Double-Buffered Weight/LoRA Swap (\texttt{AtomicWeightStore})}
+\label{alg:atomic_lora}
+\begin{algorithmic}[1]
+\Procedure{PublishDelta}{packet $P = (v_{\text{new}}, \text{names}, \text{offsets}, \text{payload}, h_{\text{expected}})$}
+  \State $h_{\text{actual}} \gets \mathrm{BLAKE3\_hex}(P.\text{payload})$
+  \If{$h_{\text{actual}} \neq h_{\text{expected}}$}
+    \State \Return $\mathrm{Err}(\text{IntegrityViolation})$ \Comment{Reject corrupted delta prior to swap}
+  \EndIf
+  \State Build immutable \texttt{PolicySnapshot} $S_{\text{new}}$ owning $(v_{\text{new}}, \text{Arc::new}(P.\text{payload}), \text{index})$
+  \State Acquire write lock on \texttt{active\_snapshot} for $O(1)$ pointer swap; replace with $\mathrm{Arc::new}(S_{\text{new}})$
+  \State Release write lock \Comment{Existing readers retain old \texttt{Arc} until step ends}
+\EndProcedure
+\Procedure{ReadSnapshot}{\,}
+  \State Acquire shared read lock; \Return $\mathrm{Arc::clone}(\text{active\_snapshot})$ \Comment{29.4\,ns consistent read}
+\EndProcedure
+\end{algorithmic}
+\end{algorithm}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\linewidth]{figures/fig_rl_staleness.pdf}
+  \caption{\textbf{Asynchronous RL staleness control and atomic weight synchronization.} (a)~Effective gradient weight $w_t$ (\Cref{eq:tis_opsm}) combining TIS ratio clipping ($\rho_{\text{cap}}=2.0$) with OPSM zero-masking for off-policy negative-advantage tokens. (b)~Log-scale comparison of full-parameter NCCL broadcast stalls ($\sim 250$\,ms literature midpoint), WarpFabric 4\,MiB BLAKE3-verified LoRA swap ($5.52$\,ms / $4.70$\,ms native), and WarpFabric lock-free snapshot reads ($29.4$--$30$\,ns).}
+  \label{fig:rl_staleness}
+\end{figure}
+
+% ============================================================================
+\section{Hardware-Truth Diagnostics, Flight Recorder, and DualPath Routing}
+\label{sec:diagnostics}
+
+Even perfectly tuned kernels and pipelines hemorrhage cluster budget when silent hardware degradations or suboptimal request placement go undetected. WarpFabric's final two modules (\texttt{diagnostics.rs} and \texttt{router.rs}) bring sub-millisecond hardware introspection, hang root-causing, and disaggregated P/D routing into the same Rust runtime.
+
+\subsection{Zero-Daemon Linux \texttt{sysfs} Inspection and Multi-Signal Stall Diagnosis}
+
+Before launching distributed jobs, \texttt{inspect\_host\_hardware()} (invoked via \texttt{warpfabric doctor}) inspects kernel truth directly from Linux \texttt{/sys} and \texttt{/proc} without requiring privileged daemons:
+\begin{itemize}[leftmargin=1.5em]
+  \item \textbf{PCIe Link Downtrain Detection:} Enumerates \texttt{/sys/bus/pci/devices/*}, parsing \texttt{current\_link\_width} vs.\ \texttt{max\_link\_width} and flagging any accelerator or NIC with $\text{max\_width} \ge 8$ running below rated width (e.g., an $\times 16$ GPU silently downtrained to $\times 4$, which turns a single node into a cluster-wide straggler).
+  \item \textbf{InfiniBand/RoCE Fabric \& Host RAM Audit:} Discovers active HCAs in \texttt{/sys/class/infiniband} and validates available host RAM in \texttt{/proc/meminfo} (warning when headroom falls below 10\% to prevent Linux OOM-killer sweeps during checkpointing or KV spilling).
+\end{itemize}
+
+During live execution, \texttt{diagnose\_gpu\_telemetry()} correlates six hardware counters (\texttt{gr\_engine\_active\_pct}, \texttt{sm\_active\_pct}, \texttt{kernel\_launches\_per\_sec}, \texttt{pcie\_tx\_gb\_s}, \texttt{sm\_clock\_mhz} vs.\ \texttt{boost\_clock\_mhz}, and negotiated fabric transport) to classify each rank into one of six exact states (\texttt{StallVerdict}), unmasking the classic ``lying \texttt{nvidia-smi}'' signature where \texttt{GR\_ENGINE\_ACTIVE} $\ge 80\%$ while \texttt{SM\_ACTIVE} $\le 5\%$ indicates a frozen collective spin-wait (\Cref{fig:diagnostics_stall}(a)).
+
+\subsection{Per-Rank Straggler Detection and Collective Flight Recorder}
+
+To isolate fail-slow nodes that inflate 512--1,024 GPU job completion times by $>33\%$, \texttt{detect\_stragglers()} computes the per-group mean $\mu$, standard deviation $\sigma$, coefficient of variation $\mathrm{CV} = \sigma / \mu$, and per-rank $Z$-score $Z_r = (t_r - \mu) / \sigma$, flagging any rank exceeding $Z_r > 2.0$ (\Cref{fig:diagnostics_stall}(b)). When a distributed job hangs outright, each rank logs collective fingerprints $(\text{seq\_id}, \text{op}, \text{bytes}, \text{dtype}, \text{timestamp})$ into a bounded circular \texttt{FlightRecorder}. Upon watchdog timeout, \texttt{analyze\_flight\_recorders()} compares the latest sequence IDs and op signatures across all ranks, immediately pinpointing whether a rank stalled on an earlier collective, entered a mismatched op/byte-size (deadlock bug), or dropped off the fabric.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\linewidth]{figures/fig_diagnostics_stall.pdf}
+  \caption{\textbf{Hardware-truth cluster diagnostics (\texttt{diagnostics.rs}).} (a)~Multi-signal classification plane separating healthy compute, frozen collective spin-waits (where \texttt{nvidia-smi} falsely reports 99\% utilization while \texttt{SM\_ACTIVE} sits at 2.2\%), synchronous checkpoint PCIe stalls, and thermal throttling. (b)~Statistical fail-slow straggler isolation across an 8-rank collective group ($Z > 2.0$ flags Rank~5).}
+  \label{fig:diagnostics_stall}
+\end{figure}
+
+\subsection{Zero-Allocation \texttt{u128}-Bitset Prefix-Affinity and DualPath Router}
+
+In disaggregated P/D inference fleets, a naive round-robin load balancer destroys KV-cache locality, while an uncoordinated prefix-affinity router overloads hot prefill SNICs. \texttt{PrefixDualPathRouter} (\texttt{router.rs}) combines prefix-cache hit scoring with DeepSeek DualPath's Inter-Engine Scheduling algorithm (\Cref{alg:router}) on a strictly zero-allocation hot path.
+
+Each worker is assigned a dense integer index $w \in \{0, \dots, W-1\}$, and every cached \texttt{BlockHash} maps in a sharded \texttt{DashMap} to a compact \texttt{WorkerBitSet} consisting of a 128-bit stack mask \texttt{low: u128} (covering up to 128 workers with zero heap allocation!) plus an overflow \texttt{Vec<usize>} only when $W > 128$. During \texttt{route()}, hit accumulation uses a stack-allocated \texttt{[usize; 128]} array and bit-scan instructions (\texttt{trailing\_zeros()} + Kernighan bit-clearing \texttt{mask \&= mask - 1}), scanning only set bits without allocating a single \texttt{String} or \texttt{HashMap}.
+
+\begin{algorithm}[t]
+\caption{Zero-Allocation \texttt{u128}-Bitset Prefix-Affinity \& DualPath Router (\texttt{router.rs})}
+\label{alg:router}
+\begin{algorithmic}[1]
+\Require Prompt token buffer $T$, required KV blocks $b_{\text{req}}$, short-queue threshold $\theta_q$, max unfinished tokens $U_{\max}$
+\Ensure Routing decision $(w_{\text{PE}}, w_{\text{DE}}, \text{KvReadPath}, \text{matched\_blocks})$
+\State Compute BLAKE3 prefix block chain $H = [h_0, \dots, h_{m-1}]$ over $T$
+\State Zero-initialize stack accumulator \texttt{hits[0..W]} (stack \texttt{[usize; 128]} if $W \le 128$)
+\ForAll{$h \in H$}
+  \If{bitset $\beta \gets \text{block\_locations}.\text{get}(h)$}
+    \State \texttt{mask} $\gets \beta.\text{low}$; \textbf{while} $\text{mask} \neq 0$ \textbf{do} $i \gets \mathrm{ctz}(\text{mask})$; $\text{hits}[i] \mathrel{+}= 1$; $\text{mask} \gets \text{mask} \mathbin{\&} (\text{mask} - 1)$
+  \EndIf
+\EndFor
+\State Select $w_{\text{PE}} \in \mathcal{W}_{\text{PE}}$ minimizing lexicographic key $\bigl(U_w > U_{\max},\; Q^{\text{disk}}_w > \theta_q,\; \max(0, U_w - \text{hits}[w]\cdot B_{\text{tok}})\bigr)$
+\State Select $w_{\text{DE}} \in \mathcal{W}_{\text{DE}}$ with $\text{free\_kv}_w \ge b_{\text{req}}$ minimizing $\bigl(U_w,\; -\text{hits}[w],\; \text{active}_w\bigr)$
+\If{$Q^{\text{disk}}_{w_{\text{PE}}} > \theta_q$ \textbf{and} $Q^{\text{disk}}_{w_{\text{DE}}} < Q^{\text{disk}}_{w_{\text{PE}}}$}
+  \State $\text{path} \gets \texttt{DeIndirectRdmaRead}$ \Comment{Offload KV read via idle Decode SNIC + RDMA}
+\Else
+  \State $\text{path} \gets \texttt{PeDirectRead}$
+\EndIf
+\State Update in-flight token/queue counters; \Return $(w_{\text{PE}}, w_{\text{DE}}, \text{path}, \text{hits}[w_{\text{PE}}])$
+\end{algorithmic}
+\end{algorithm}
+
+\Cref{fig:router_scaling} shows measured Python-FFI routing latency across $W \in \{8, 16, 32, 64, 128, 192, 256\}$ active workers on 2,000 requests of 1,024-token prompts. Increasing cluster size by $16\times$ (from 8 to 128 workers inside the \texttt{u128} stack bitset zone) adds only \textbf{+1.45\,$\mu$s/req} ($26.40 \to 27.85\,\mu\text{s/req}$, sustaining 35.9k--37.9k scheduling decisions per second from Python, and 40,961 req/sec at $24.4\,\mu\text{s/req}$ in native Rust).
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\linewidth]{figures/fig_router_scaling.pdf}
+  \caption{\textbf{Empirical \texttt{PrefixDualPathRouter} scaling from 8 to 256 workers (1,024-token prompts, Python \texttt{route\_bytes} FFI).} (a)~Per-request routing latency remains nearly flat across a $16\times$ cluster expansion inside the zero-allocation \texttt{u128} stack bitset region ($26.40$--$27.85\,\mu\text{s}$), transitioning smoothly to the overflow \texttt{Vec} path at $192$--$256$ workers ($28.60$--$28.86\,\mu\text{s}$). (b)~Sustained scheduling throughput exceeds 34.6k--37.9k req/s.}
+  \label{fig:router_scaling}
+\end{figure}

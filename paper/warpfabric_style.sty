@@ -1,0 +1,177 @@
+% warpfabric_style.sty — Clean Lab Technical Report Styling (arXiv TeX Live 2023/2025 compatible)
+\NeedsTeXFormat{LaTeX2e}
+\ProvidesPackage{warpfabric_style}[2026/12/15 WarpFabric Technical Report Style]
+
+% Page geometry
+\RequirePackage[letterpaper, margin=0.96in, headheight=26pt, headsep=14pt, footskip=26pt]{geometry}
+\emergencystretch=1.5em
+
+% Fonts & micro-typography (Palatino text/math + Inconsolata mono)
+\RequirePackage[T1]{fontenc}
+\RequirePackage[utf8]{inputenc}
+\RequirePackage[sc]{mathpazo}
+\RequirePackage[scaled=0.88]{inconsolata}
+\RequirePackage[protrusion=true, expansion=true]{microtype}
+
+% Core math, tables, graphics, colors
+\RequirePackage{amsmath, amssymb, amsthm}
+\RequirePackage{booktabs, tabularx, multirow, array, longtable}
+\RequirePackage{graphicx}
+\RequirePackage[dvipsnames, svgnames, x11names]{xcolor}
+\RequirePackage{caption}
+\RequirePackage{subcaption}
+\RequirePackage{enumitem}
+\RequirePackage{float}
+
+% Algorithms & code listings
+\RequirePackage{algorithm}
+\RequirePackage{algpseudocode}
+\RequirePackage{listings}
+
+% Vector schematics
+\RequirePackage{tikz}
+\usetikzlibrary{arrows.meta, positioning, shapes.geometric, fit, calc, backgrounds}
+
+% Headers, section headings, callouts, bibliography, links
+\RequirePackage{fancyhdr}
+\RequirePackage{titlesec}
+\RequirePackage[most]{tcolorbox}
+\RequirePackage[numbers, sort&compress]{natbib}
+\RequirePackage{hyperref}
+\RequirePackage[nameinlink, noabbrev]{cleveref}
+
+% Disciplined publication palette (Oxford Navy, Rust Crimson, Pine Teal, Neutral Slate)
+\definecolor{wfNavy}{HTML}{1B365D}
+\definecolor{wfRust}{HTML}{A63A1F}
+\definecolor{wfTeal}{HTML}{1F6E5C}
+\definecolor{wfOchre}{HTML}{B87A1E}
+\definecolor{wfSlate}{HTML}{4A5568}
+\definecolor{wfPaper}{HTML}{F6F7F9}
+\definecolor{wfRule}{HTML}{CBD5E1}
+\definecolor{wfCodeBg}{HTML}{F8F9FB}
+
+% Hyperref setup (muted academic links, no garish neon boxes)
+\hypersetup{
+  colorlinks=true,
+  linkcolor=wfNavy,
+  citecolor=wfTeal,
+  urlcolor=wfRust,
+  pdftitle={WarpFabric: A Unified Zero-Copy Rust Tensor Fabric, Multi-Tier KV-Cache Engine, and Pre-Flight Cluster Planner for Modern AI Systems},
+  pdfauthor={Rahul Chaube},
+  pdfsubject={Distributed AI Systems, Rust, PyO3, KV-Cache, Safetensors, DataLoader, Async RL},
+  bookmarksnumbered=true,
+  bookmarksopen=true
+}
+
+% Line spacing & paragraph rhythm
+\linespread{1.07}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{5.5pt}
+
+% Section typography (clean numbered headings with subtle bottom rule for top-level sections)
+\titleformat{\section}
+  {\Large\bfseries\color{wfNavy}}
+  {\thesection}{0.75em}{}
+  [\vspace{2pt}{\color{wfRule}\titlerule[0.6pt]}]
+\titlespacing*{\section}{0pt}{18pt}{8pt}
+
+\titleformat{\subsection}
+  {\large\bfseries\color{black!88}}
+  {\thesubsection}{0.65em}{}
+\titlespacing*{\subsection}{0pt}{13pt}{5pt}
+
+\titleformat{\subsubsection}
+  {\normalsize\bfseries\color{wfSlate}}
+  {\thesubsubsection}{0.55em}{}
+\titlespacing*{\subsubsection}{0pt}{9pt}{3pt}
+
+% Captions
+\captionsetup{
+  font={small},
+  labelfont={bf, color=wfNavy},
+  labelsep=period,
+  skip=7pt
+}
+
+% Running headers & footers
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\footnotesize\color{wfSlate}\textsc{WarpFabric Technical Report}}
+\fancyhead[R]{\footnotesize\color{wfSlate}\nouppercase{\leftmark}}
+\fancyfoot[C]{\footnotesize\color{wfSlate}\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+\renewcommand{\headrule}{\hbox to\headwidth{\color{wfRule}\leaders\hrule height \headrulewidth\hfill}}
+\renewcommand{\footrulewidth}{0pt}
+
+\fancypagestyle{firstpage}{
+  \fancyhf{}
+  \fancyfoot[C]{\footnotesize\color{wfSlate}\thepage}
+  \renewcommand{\headrulewidth}{0pt}
+}
+
+% Formal theorem / invariant / definition environments
+\theoremstyle{plain}
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{invariant}[theorem]{Safety Invariant}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+% Clean abstract & engineering note boxes (thin left accent rule, zero AI gradients)
+\newtcolorbox{abstractbox}{
+  colback=wfPaper,
+  colframe=wfRule,
+  boxrule=0.5pt,
+  borderline west={2.2pt}{0pt}{wfNavy},
+  arc=1.5pt,
+  left=10pt, right=10pt, top=7pt, bottom=7pt,
+  fontupper=\footnotesize\linespread{1.04}\selectfont
+}
+
+\newtcolorbox{takeawaybox}[1][Design Principle]{
+  colback=wfPaper,
+  colframe=wfRule,
+  boxrule=0.4pt,
+  borderline west={2pt}{0pt}{wfRust},
+  arc=1pt,
+  left=10pt, right=10pt, top=7pt, bottom=7pt,
+  title={\small\bfseries\color{wfRust}#1},
+  coltitle=wfRust,
+  attach title to upper={\quad},
+  fontupper=\small
+}
+
+% Code listings
+\lstdefinestyle{wfcode}{
+  backgroundcolor=\color{wfCodeBg},
+  frame=single,
+  rulecolor=\color{wfRule},
+  framerule=0.5pt,
+  basicstyle=\ttfamily\footnotesize,
+  keywordstyle=\bfseries\color{wfNavy},
+  commentstyle=\color{wfSlate},
+  stringstyle=\color{wfTeal},
+  numbers=left,
+  numberstyle=\tiny\color{wfSlate},
+  numbersep=7pt,
+  breaklines=true,
+  showstringspaces=false,
+  tabsize=4,
+  aboveskip=8pt,
+  belowskip=8pt,
+  xleftmargin=14pt,
+  framexleftmargin=10pt
+}
+\lstset{style=wfcode}
+
+% Algorithm styling
+\floatname{algorithm}{Algorithm}
+\algrenewcommand\algorithmicrequire{\textbf{Input:}}
+\algrenewcommand\algorithmicensure{\textbf{Output:}}
+\algrenewcommand\algorithmiccomment[1]{\hfill{\footnotesize\color{wfSlate}// #1}}
+
+% Tighter list spacing
+\setlist{itemsep=2pt, topsep=3pt, parsep=1pt}

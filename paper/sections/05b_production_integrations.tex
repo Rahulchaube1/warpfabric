@@ -1,0 +1,171 @@
+\section{End-to-End Integration Blueprints and Production Case Studies}
+\label{sec:integrations}
+
+A systems library only delivers value if teams can adopt it incrementally without rewriting training loops or serving stacks from scratch. This section documents four concrete end-to-end integration blueprints demonstrating how WarpFabric's seven modules compose across PyTorch pre-training/SFT, vLLM/SGLang disaggregated serving, asynchronous GRPO post-training, and Slurm/Kubernetes pre-flight cluster governance.
+
+\subsection{Drop-In PyTorch Training Pipeline: Zero-Copy Load + GIL-Free Shard Packing}
+\label{sec:int_pytorch}
+
+Conventional PyTorch fine-tuning pipelines incur three cumulative host bottlenecks: (i)~loading a full checkpoint including optimizer states into Python bytes before slicing model weights; (ii)~spawning 8--16 \texttt{DataLoader} worker processes that duplicate host RAM through CPython refcount CoW faults; and (iii)~padding variable-length chat/reasoning sequences to $L_{\max} = 4{,}096$, wasting up to 80\% of attention FLOPs.
+
+WarpFabric replaces all three stages in fewer than 25 lines of Python without altering model forward/backward code. First, \texttt{SafetensorsReader.zero\_copy\_views(skip\_prefixes=["optimizer."])} maps model weights via CPython's Buffer Protocol so \texttt{torch.frombuffer(mv, dtype=torch.bfloat16)} constructs PyTorch tensors backed directly by read-only \texttt{mmap} pages. Second, \texttt{WarpDataLoader} streams pre-shuffled binary shards through a single-process lock-free prefetch ring. Third, \texttt{pack\_sequences\_flat} packs variable-length trajectories via FFD into a flat \texttt{u32} buffer paired with cumulative sequence length offsets (\texttt{cu\_seqlens}) consumed directly by FlashAttention's \texttt{flash\_attn\_varlen\_func} (\Cref{fig:pack_layout}).
+
+\begin{figure}[t]
+  \centering
+  \resizebox{\linewidth}{!}{%
+  \begin{tikzpicture}[
+    font=\small,
+    seg/.style={draw=wfNavy, thick, minimum height=0.82cm, align=center, inner sep=3pt},
+    pad/.style={draw=wfSlate, dashed, fill=wfPaper, minimum height=0.82cm, align=center, inner sep=3pt}
+  ]
+    % Top: Naive padded batch
+    \node[font=\footnotesize\bfseries\color{wfRust}, anchor=west] at (0, 2.35) {(A) Naive Pad-to-4096 Batching (4 Rows = 16,384 Token Slots; 76\% Wasted Pad FLOPs)};
+    \node[seg, fill=wfNavy!14, minimum width=3.4cm, anchor=west] (n1) at (0, 1.65) {\scriptsize Seq 0 (1,400)};
+    \node[pad, minimum width=6.6cm, right=0pt of n1] {\scriptsize\color{wfSlate}PAD (2,696 wasted tokens)};
+    \node[seg, fill=wfTeal!14, minimum width=2.8cm, anchor=west] (n2) at (0, 0.72) {\scriptsize Seq 1 (1,150)};
+    \node[pad, minimum width=7.2cm, right=0pt of n2] {\scriptsize\color{wfSlate}PAD (2,946 wasted tokens)};
+
+    % Bottom: WarpFabric FFD Packed + cu_seqlens
+    \node[font=\footnotesize\bfseries\color{wfTeal}, anchor=west] at (0, -0.25) {(B) WarpFabric FFD Packed Flat Buffer + \texttt{cu\_seqlens} (1 Row = 4,096 Slots; 99.8\% Util, Zero Cross-Attention)};
+    \node[seg, fill=wfNavy!16, minimum width=3.4cm, anchor=west] (p0) at (0, -0.95) {\scriptsize Seq 0 (1,400)};
+    \node[seg, fill=wfTeal!16, minimum width=2.8cm, right=0pt of p0] (p1) {\scriptsize Seq 1 (1,150)};
+    \node[seg, fill=wfOchre!20, minimum width=2.3cm, right=0pt of p1] (p2) {\scriptsize Seq 2 (960)};
+    \node[seg, fill=wfRust!16, minimum width=1.4cm, right=0pt of p2] (p3) {\scriptsize S3 (578)};
+    \node[pad, minimum width=0.18cm, right=0pt of p3] {};
+
+    % cu_seqlens ticks
+    \foreach \x/\lbl in {0/0, 3.4/1400, 6.2/2550, 8.5/3510, 9.9/4088} {
+      \draw[wfRust, thick] (\x, -1.42) -- (\x, -1.62);
+      \node[font=\tiny\ttfamily\color{wfRust}, anchor=north] at (\x, -1.62) {\lbl};
+    }
+    \node[font=\scriptsize\ttfamily\color{wfRust}, anchor=west] at (10.35, -1.55) {cu\_seqlens};
+  \end{tikzpicture}%
+  }
+  \caption{\textbf{Memory layout of \texttt{pack\_sequences\_flat} with FlashAttention \texttt{cu\_seqlens} boundaries.} FFD packing consolidates heterogeneous variable-length sequences into contiguous 4,096-token rows with 98.75\%--99.91\% real token density while emitting exact segment offsets to isolate attention masks per document.}
+  \label{fig:pack_layout}
+\end{figure}
+
+\begin{lstlisting}[language=Python, caption={Drop-in PyTorch zero-copy checkpoint load and GIL-free FFD packed batching.}]
+import array
+from warpfabric import SafetensorsReader, WarpDataLoader, pack_sequences_flat
+
+# 1. Zero-copy mmap view skipping optimizer tensors (0 bytes copied into heap)
+reader = SafetensorsReader("checkpoint-step-10000.safetensors")
+views = reader.zero_copy_views(skip_prefixes=["optimizer.", "ema."])
+# In PyTorch: state = {k: torch.frombuffer(memoryview(v), dtype=torch.bfloat16).view(v.shape)
+#                      for k, v in views.items()}
+
+# 2. Pack variable-length reasoning sequences into flat u32 FlashAttention varlen batches
+lengths = [len(s) for s in batch_token_lists]
+flat_bytes = array.array("I", (tok for seq in batch_token_lists for tok in seq)).tobytes()
+packed = pack_sequences_flat(flat_bytes, lengths, max_seq_len=4096, pad_token_id=0)
+# packed["packed_bytes"] -> contiguous uint32 buffer of shape (output_packs, 4096)
+# packed["segment_lengths"] -> exact per-pack segment lengths for cu_seqlens
+\end{lstlisting}
+
+\subsection{Disaggregated vLLM / SGLang Serving with DualPath Routing}
+\label{sec:int_serving}
+
+Consider an enterprise agentic coding deployment serving \texttt{DeepSeek-V3-671B} (FP8 weights and FP8 MLA KV cache) or \texttt{Llama-3.3-70B} across a disaggregated cluster of $P=2$ Prefill nodes and $D=6$ Decode nodes (each equipped with 8$\times$80\,GiB H100 GPUs, one 25\,GB/s Storage NIC, and 50\,GB/s per-GPU Compute NICs, $g = 400$\,GB/s aggregate CNIC bandwidth, $M = 400$\,GB/s host DRAM bandwidth).
+
+Before provisioning, the SRE executes \texttt{warpfabric dualpath} to verify Equation~9 (\Cref{eq:dualpath}): with $P/D = 2/6 = 0.333$, the lower bound is $s/(g-s) = 25/375 = 0.067$ and the upper bound is $\min\{(400-50)/25, (400-25)/50, (400/200 - 3)/2\}$. Crucially, \texttt{warpfabric dualpath} immediately exposes whether host DRAM bandwidth $M$ ($400$\,GB/s vs.\ $8 \times 25 = 200$\,GB/s) or CNIC RDMA bandwidth forms the true bottleneck, preventing silent under-provisioning. At runtime, each incoming multi-turn agent request passes through \texttt{PrefixDualPathRouter.route\_bytes(prompt\_u32\_bytes, required\_kv\_blocks)} in $26.8\,\mu\text{s}$ (\Cref{fig:dualpath_flow}):
+\begin{enumerate}[leftmargin=1.5em]
+  \item The router hashes the prompt into 64-token BLAKE3 blocks and accumulates per-worker cache hits using stack-allocated \texttt{u128} bitsets.
+  \item If the highest-affinity Prefill Engine (PE) has a short disk-read queue ($Q^{\text{disk}} \le \theta_q$), the router selects \texttt{PeDirectRead} to pull cold KV blocks directly through the PE's SNIC.
+  \item When the PE's SNIC saturates ($Q^{\text{disk}} > \theta_q$), the router dynamically selects \texttt{DeIndirectRdmaRead}, instructing an idle Decode Engine's SNIC to read the cached KV blocks from storage and stream them over CNIC RDMA to the Prefill Engine—saturating all $(P+D)$ storage NICs without disrupting ongoing decode iterations.
+\end{enumerate}
+
+\begin{figure}[t]
+  \centering
+  \resizebox{\linewidth}{!}{%
+  \begin{tikzpicture}[
+    font=\small,
+    node distance=8mm and 11mm,
+    blk/.style={draw=wfNavy, thick, rounded corners=2pt, fill=white, align=center, inner sep=6pt, minimum height=1.0cm},
+    pe/.style={draw=wfRust, thick, rounded corners=2pt, fill=wfRust!6, align=center, inner sep=6pt, minimum width=3.4cm},
+    de/.style={draw=wfTeal, thick, rounded corners=2pt, fill=wfTeal!7, align=center, inner sep=6pt, minimum width=3.4cm},
+    arr/.style={-{Stealth[length=2.3mm]}, thick}
+  ]
+    \node[blk, minimum width=3.3cm] (req) {\textbf{Multi-Turn Agent Request}\\{\scriptsize 32.7K ctx $\cdot$ 98.7\% KV Hit}};
+    \node[blk, right=10mm of req, minimum width=3.9cm, fill=wfPaper] (rtr) {\textbf{\color{wfNavy}PrefixDualPathRouter}\\{\scriptsize \texttt{u128} Bitset $\cdot$ 24.4\,$\mu$s/req}\\{\scriptsize Load + Disk Queue Score}};
+
+    \node[pe, above right=4mm and 13mm of rtr] (pe) {\textbf{\color{wfRust}Prefill Engine (PE)}\\{\scriptsize SNIC ($s=25$\,GB/s)}\\{\scriptsize Prefill + Attention}};
+    \node[de, below right=4mm and 13mm of rtr] (de) {\textbf{\color{wfTeal}Decode Engine (DE)}\\{\scriptsize Idle SNIC ($s=25$\,GB/s)}\\{\scriptsize Token Generation}};
+
+    \node[blk, right=15mm of rtr, xshift=4.2cm, minimum width=3.0cm, minimum height=2.6cm] (stor) {\textbf{Shared KV Tier}\\{\scriptsize Tier-0 RAM}\\{\scriptsize Tier-1 NVMe}\\{\scriptsize Distributed FS}};
+
+    \draw[arr, color=wfNavy] (req) -- (rtr);
+    \draw[arr, color=wfRust] (rtr.east) -- node[above left, font=\scriptsize]{dispatch} (pe.west);
+    \draw[arr, color=wfTeal] (rtr.east) -- node[below left, font=\scriptsize]{assign DE} (de.west);
+
+    % Path A: Direct PE Read
+    \draw[arr, color=wfRust] (stor.west |- pe.east) -- node[above, font=\scriptsize, color=wfRust]{\texttt{PeDirectRead}} (pe.east);
+    % Path B: DualPath Indirect DE Read + RDMA
+    \draw[arr, color=wfTeal, dashed] (stor.west |- de.east) -- node[below, font=\scriptsize, color=wfTeal]{\texttt{DeIndirectRdmaRead}} (de.east);
+    \draw[arr, color=wfTeal, thick] (de.north) -- node[right, font=\scriptsize, color=wfTeal]{CNIC RDMA} (pe.south);
+  \end{tikzpicture}%
+  }
+  \caption{\textbf{Disaggregated Prefill/Decode DualPath request and KV-load flow orchestrated by \texttt{PrefixDualPathRouter}.} When Prefill Engine storage NICs saturate under 98.7\% agentic KV reuse, WarpFabric dynamically redirects KV block loads through idle Decode Engine storage NICs and across RDMA compute fabrics.}
+  \label{fig:dualpath_flow}
+\end{figure}
+
+\subsection{Asynchronous GRPO Post-Training Loop Without Rollout Stalls}
+\label{sec:int_rl}
+
+In synchronous GRPO post-training on 8--64 GPUs, trainer ranks sit idle for tens of minutes waiting for tail reasoning rollouts, and weight broadcasts force coarse inference pauses. \Cref{fig:rl_timeline} contrasts synchronous GRPO against a WarpFabric asynchronous loop combining \texttt{AsyncRolloutBuffer} and \texttt{AtomicWeightStore}.
+
+\begin{figure}[t]
+  \centering
+  \resizebox{\linewidth}{!}{%
+  \begin{tikzpicture}[font=\scriptsize]
+    % Top: Synchronous GRPO
+    \node[font=\footnotesize\bfseries\color{wfRust}, anchor=west] at (0, 2.55) {(A) Synchronous GRPO (Severe Straggler Idle Wall + Broadcast Pause)};
+    \node[anchor=east, font=\scriptsize\ttfamily] at (-0.1, 2.0) {Rollout GPUs};
+    \node[anchor=east, font=\scriptsize\ttfamily] at (-0.1, 1.35) {Trainer GPUs};
+
+    \draw[fill=wfNavy!18, draw=wfNavy] (0, 1.78) rectangle (5.6, 2.22) node[midway]{Batch $k$ Rollouts (gated by 32K tail)};
+    \draw[fill=wfPaper, draw=wfSlate, dashed] (5.6, 1.78) rectangle (8.8, 2.22) node[midway]{\color{wfSlate}Idle (Waiting on Trainer)};
+    \draw[fill=wfRust!22, draw=wfRust] (8.8, 1.78) rectangle (9.8, 2.22) node[midway]{NCCL};
+    \draw[fill=wfNavy!18, draw=wfNavy] (9.8, 1.78) rectangle (13.4, 2.22) node[midway]{Batch $k+1$ Rollouts};
+
+    \draw[fill=wfPaper, draw=wfSlate, dashed] (0, 1.13) rectangle (5.6, 1.57) node[midway]{\color{wfRust}60\%+ Idle Wall (Blocked on Tail Rollout)};
+    \draw[fill=wfTeal!20, draw=wfTeal] (5.6, 1.13) rectangle (8.8, 1.57) node[midway]{GRPO Step $k$};
+    \draw[fill=wfRust!22, draw=wfRust] (8.8, 1.13) rectangle (9.8, 1.57) node[midway]{Sync};
+    \draw[fill=wfPaper, draw=wfSlate, dashed] (9.8, 1.13) rectangle (13.4, 1.57) node[midway]{\color{wfRust}Idle Again};
+
+    % Bottom: WarpFabric Asynchronous GRPO
+    \node[font=\footnotesize\bfseries\color{wfTeal}, anchor=west] at (0, 0.55) {(B) WarpFabric Async GRPO (Per-Token Versions + TIS/OPSM + 4.7\,ms Atomic LoRA Swap)};
+    \node[anchor=east, font=\scriptsize\ttfamily] at (-0.1, 0.0) {Rollout GPUs};
+    \node[anchor=east, font=\scriptsize\ttfamily] at (-0.1, -0.65) {Trainer GPUs};
+
+    \draw[fill=wfNavy!18, draw=wfNavy] (0, -0.22) rectangle (4.2, 0.22) node[midway]{Rollouts ($v_0$)};
+    \draw[fill=wfOchre!35, draw=wfOchre] (4.2, -0.22) rectangle (4.45, 0.22);
+    \draw[fill=wfNavy!26, draw=wfNavy] (4.45, -0.22) rectangle (8.7, 0.22) node[midway]{Continued + New ($v_1$, 0 aborts)};
+    \draw[fill=wfOchre!35, draw=wfOchre] (8.7, -0.22) rectangle (8.95, 0.22);
+    \draw[fill=wfNavy!34, draw=wfNavy] (8.95, -0.22) rectangle (13.4, 0.22) node[midway]{Continuous Rollouts ($v_2$)};
+
+    \draw[fill=wfTeal!20, draw=wfTeal] (1.2, -0.87) rectangle (4.2, -0.43) node[midway]{Step $v_0 \to v_1$ (TIS+OPSM)};
+    \draw[fill=wfTeal!26, draw=wfTeal] (4.45, -0.87) rectangle (8.7, -0.43) node[midway]{Step $v_1 \to v_2$ (TIS+OPSM)};
+    \draw[fill=wfTeal!32, draw=wfTeal] (8.95, -0.87) rectangle (13.4, -0.43) node[midway]{Step $v_2 \to v_3$ (TIS+OPSM)};
+
+    \draw[-{Stealth[length=1.8mm]}, wfOchre, thick] (4.32, -0.43) -- (4.32, -0.22);
+    \draw[-{Stealth[length=1.8mm]}, wfOchre, thick] (8.82, -0.43) -- (8.82, -0.22);
+    \node[font=\tiny\color{wfOchre}, anchor=north] at (4.32, -0.92) {4.7\,ms BLAKE3 LoRA Swap};
+    \node[font=\tiny\color{wfOchre}, anchor=north] at (8.82, -0.92) {29.4\,ns Arc Read};
+  \end{tikzpicture}%
+  }
+  \caption{\textbf{Execution timeline comparing synchronous GRPO against WarpFabric asynchronous post-training.} Rollout engines never abort long CoT trajectories on version transitions because each generated token carries its exact policy version $v_t$, allowing the trainer to apply TIS+OPSM weighting while publishing BLAKE3-verified LoRA deltas in 4.7\,ms.}
+  \label{fig:rl_timeline}
+\end{figure}
+
+As verified in \Cref{tab:train_plans}, switching a 70B post-training job from full-parameter ZeRO-3 (requiring 32$\times$80\,GiB GPUs and suffering a 460.3\,s synchronous checkpoint stall) to LoRA rank~64 cuts hardware requirements to 8$\times$80\,GiB GPUs ($26.22$\,GiB/GPU peak VRAM) while shrinking adapter delta payloads to single-digit megabytes swappable in 4.70\,ms via \texttt{AtomicWeightStore}.
+
+\subsection{Pre-Flight Slurm / Kubernetes CI Gate and Live Hang Triage}
+\label{sec:int_ci}
+
+Because 69\% of distributed deep learning bugs stem from configuration or environment mismatches~\cite{distdl2025bugs}, organizations can embed the static \texttt{warpfabric} CLI binary directly into Slurm job prologs or Kubernetes \texttt{initContainers} with zero Python installation required:
+\begin{enumerate}[leftmargin=1.5em]
+  \item \textbf{Pre-Launch OOM Gate:} Execute \texttt{warpfabric plan --json ...} in CI and fail fast if \texttt{will\_oom == true} or \texttt{utilization\_pct > 92.0}.
+  \item \textbf{Pre-Launch Hardware Gate:} Execute \texttt{warpfabric doctor --json} on every scheduled node and automatically cordon any host reporting \texttt{healthy == false} (e.g., a PCIe $\times 16 \to \times 4$ downtrained NIC/GPU or $<10\%$ available host RAM).
+  \item \textbf{Runtime Watchdog:} Stream 1\,Hz DCGM/ROCm-SMI telemetry samples into \texttt{diagnose\_gpu\_telemetry()} and per-step collective durations into \texttt{detect\_stragglers()}; upon detecting \texttt{FrozenCollectiveBusyWait} or \texttt{SilentTcpFallback}, dump per-rank circular \texttt{FlightRecorder} traces via \texttt{analyze\_flight\_recorders()} to pinpoint the exact culprit rank and mismatched collective before restarting the job.
+\end{enumerate}

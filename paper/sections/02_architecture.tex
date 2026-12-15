@@ -1,0 +1,156 @@
+\section{WarpFabric Architecture and Zero-Copy FFI Design}
+\label{sec:architecture}
+
+WarpFabric is engineered around three systems invariants: (1)~\emph{zero hot-path Python execution}---all hashing, bin packing, mmap indexing, slab tracking, telemetry correlation, and routing run natively in Rust with the GIL released; (2)~\emph{zero-copy host buffer sharing}---large tensor payloads cross the Rust--Python boundary via CPython's Buffer Protocol or contiguous flat byte slices rather than nested Python object trees or JSON strings; and (3)~\emph{modular single-process composability}---every subsystem operates independently with no mandatory background daemon, broker, or RPC server.
+
+\subsection{Three-Crate Workspace Topology}
+
+The repository is organized as a single Cargo workspace (\texttt{resolver = "2"}, Rust 2021 edition) compiled with link-time optimization (\texttt{opt-level = 3}, \texttt{lto = "thin"}, \texttt{codegen-units = 1}):
+
+\begin{itemize}[leftmargin=1.5em]
+  \item \textbf{\texttt{warpfabric-core}} (pure Rust library crate, published on crates.io and documented on docs.rs): Contains all seven subsystems (\texttt{safetensors}, \texttt{vtm}, \texttt{dataloader}, \texttt{planner}, \texttt{rl\_sync}, \texttt{diagnostics}, \texttt{router}) plus a unified typed error layer (\texttt{WarpError}). It carries zero Python, CUDA, or daemon dependencies, enabling clean embedding in native Rust inference servers, schedulers, and storage proxies.
+  \item \textbf{\texttt{warpfabric-py}} (\texttt{cdylib} native extension \texttt{warpfabric.\_native}, built with PyO3~0.24 and Maturin): Exposes thin, zero-JSON hot-path bindings to Python~3.9--3.13, accompanied by pure-Python compatibility adapters in \texttt{python/warpfabric/} (\texttt{pytorch\_compat.py}, \texttt{vllm\_connector.py}, and \texttt{cli.py}).
+  \item \textbf{\texttt{warpfabric-cli}} (static single-binary executable \texttt{warpfabric}, published on crates.io and GitHub Releases for Linux, macOS Apple Silicon, and Windows): Provides instant zero-Python operational commands---\texttt{plan}, \texttt{inspect}, \texttt{doctor}, \texttt{dualpath}, and \texttt{bench}---for pre-flight CI gates and cluster triage.
+\end{itemize}
+
+\begin{figure}[t]
+  \centering
+  \resizebox{\linewidth}{!}{%
+  \begin{tikzpicture}[
+    font=\small,
+    node distance=6mm and 7mm,
+    box/.style={draw=wfNavy, thick, rounded corners=2pt, fill=white, align=left, inner sep=6pt},
+    corebox/.style={draw=wfRust, thick, rounded corners=2pt, fill=wfPaper, align=left, inner sep=5pt, minimum width=4.3cm},
+    frontbox/.style={draw=wfNavy, semithick, rounded corners=2pt, fill=white, align=center, inner sep=5pt, minimum width=4.2cm, minimum height=1.1cm},
+    infra/.style={draw=wfSlate, semithick, rounded corners=2pt, fill=white, align=center, inner sep=5pt, minimum width=4.2cm, minimum height=0.95cm},
+    arr/.style={-{Stealth[length=2.4mm]}, thick, color=wfNavy},
+    darr/.style={-{Stealth[length=2.4mm]}, thick, color=wfRust}
+  ]
+    % Top Layer: Developer Surface
+    \node[frontbox] (py) {\textbf{Python SDK (\texttt{warpfabric})}\\{\scriptsize PyTorch \texttt{frombuffer}, vLLM/SGLang Connector}};
+    \node[frontbox, right=8mm of py] (cli) {\textbf{Static CLI (\texttt{warpfabric-cli})}\\{\scriptsize \texttt{plan} $\cdot$ \texttt{inspect} $\cdot$ \texttt{doctor} $\cdot$ \texttt{dualpath} $\cdot$ \texttt{bench}}};
+    \node[frontbox, right=8mm of cli] (rs) {\textbf{Native Rust (\texttt{warpfabric-core})}\\{\scriptsize Zero-dependency embedding via Cargo}};
+
+    % Middle Layer: PyO3 Zero-Copy FFI Strip
+    \node[draw=wfTeal, thick, rounded corners=2pt, fill=wfTeal!7, minimum width=14.2cm, minimum height=0.72cm, below=7mm of cli, align=center] (ffi)
+      {\textbf{\color{wfTeal}Zero-Copy FFI Boundary}: CPython Buffer Protocol (\texttt{PyBuffer\_FillInfo}) $\cdot$ Flat \texttt{u32} Byte Views $\cdot$ Direct \texttt{PyDict} $\cdot$ \texttt{py.allow\_threads()}};
+
+    % Core Subsystems Grid (7 modules in 2 rows + wide router)
+    \node[corebox, below=9mm of ffi, xshift=-4.9cm] (m1) {\textbf{\color{wfRust}1. Safetensors Streamer}\\{\scriptsize \texttt{mmap2} + prefix filter + Rayon}};
+    \node[corebox, right=5mm of m1] (m2) {\textbf{\color{wfRust}2. Virtual Tensor Memory}\\{\scriptsize 0\%-frag Slab + RAM/NVMe KV + Eq.\,9}};
+    \node[corebox, right=5mm of m2] (m3) {\textbf{\color{wfRust}3. Parallel DataLoader}\\{\scriptsize Prefetch ring + FFD pack + Tokenizer}};
+
+    \node[corebox, below=5mm of m1] (m4) {\textbf{\color{wfRust}4. Static 5D Planner}\\{\scriptsize Dense/GQA/MoE/MLA Zero-OOM}};
+    \node[corebox, right=5mm of m4] (m5) {\textbf{\color{wfRust}5. Async RL Sync}\\{\scriptsize Version ring + TIS/OPSM + LoRA swap}};
+    \node[corebox, right=5mm of m5] (m6) {\textbf{\color{wfRust}6. Cluster Watchdog}\\{\scriptsize Sysfs PCIe/IB + SM-Active + FlightRec}};
+
+    \node[corebox, below=5mm of m5, minimum width=13.9cm, align=center] (m7)
+      {\textbf{\color{wfRust}7. Zero-Allocation Prefix-Affinity \& DualPath Router}\quad{\scriptsize (\texttt{u128} stack bitset $\cdot$ \texttt{PeDirectRead} vs.\ \texttt{DeIndirectRdmaRead} $\cdot$ 24.4\,$\mu$s/req)}};
+
+    % Core Container Frame
+    \begin{scope}[on background layer]
+      \node[draw=wfRust, dashed, thick, rounded corners=3pt, fill=wfRust!3, fit=(m1)(m3)(m7), inner sep=8pt, label={[anchor=north east, font=\scriptsize\bfseries\color{wfRust}]north east:warpfabric-core (Memory-Safe, Zero-GIL Rust)}] (coreframe) {};
+    \end{scope}
+
+    % Bottom Layer: OS & Hardware Substrates
+    \node[infra, below=10mm of m4, yshift=-11mm] (os1) {\textbf{OS Page Cache \& NVMe}\\{\scriptsize \texttt{mmap}, \texttt{*.wfkv} spill store}};
+    \node[infra, right=8mm of os1] (os2) {\textbf{Multi-Core Host CPU}\\{\scriptsize Rayon work-stealing + SIMD BLAKE3}};
+    \node[infra, right=8mm of os2] (os3) {\textbf{Linux \texttt{sysfs} \& Telemetry}\\{\scriptsize PCIe link widths, IB HCAs, DCGM/NCCL}};
+
+    % Arrows
+    \draw[arr] (py.south) -- (py.south |- ffi.north);
+    \draw[arr] (cli.south) -- (ffi.north);
+    \draw[arr] (rs.south) -- (rs.south |- ffi.north);
+    \draw[darr] (ffi.south) -- (coreframe.north);
+    \draw[arr] (coreframe.south -| os1.north) -- (os1.north);
+    \draw[arr] (coreframe.south -| os2.north) -- (os2.north);
+    \draw[arr] (coreframe.south -| os3.north) -- (os3.north);
+  \end{tikzpicture}%
+  }
+  \caption{\textbf{End-to-end WarpFabric system architecture.} Seven host-side control and data-movement fabrics share a single GIL-free Rust core (\texttt{warpfabric-core}), eliminating Python heap copies, fork/pickle IPC, and multi-daemon orchestration overhead while interoperating cleanly with PyTorch, vLLM, SGLang, and standalone CLI tooling.}
+  \label{fig:architecture}
+\end{figure}
+
+\subsection{Eliminating FFI Overhead: From JSON Round-Trips to Buffer Protocol Views}
+\label{sec:ffi_design}
+
+A common pitfall when building Rust extensions for Python via PyO3 is inadvertently forfeiting native performance at the foreign function boundary. During WarpFabric's initial prototyping phase, we observed three distinct FFI anti-patterns that degraded end-to-end Python performance even when the underlying Rust routines executed in microseconds:
+
+\begin{enumerate}[leftmargin=1.5em]
+  \item \textbf{JSON Serialization on Hot Paths.} Returning structured routing or packing metadata by serializing Rust structs with \texttt{serde\_json} and invoking Python's \texttt{json.loads()} dominated microsecond-scale calls (e.g., routing decisions). WarpFabric restricts JSON conversion strictly to cold-path reporting APIs (\texttt{plan\_inference}, \texttt{inspect\_host\_hardware}, \texttt{tensors()}), while constructing native \texttt{PyDict} and \texttt{PyList} objects directly on all hot paths.
+  \item \textbf{Per-Element \texttt{PyList<u32>} Marshaling.} Passing 65,536-token prompts or 5,000 variable-length sequences as Python \texttt{list[int]} objects forces $O(N)$ CPython reference-count and integer-unboxing loops before Rust executes a single instruction. WarpFabric exposes flat little-endian \texttt{uint32} byte-buffer entry points (\texttt{compute\_prefix\_chain\_bytes}, \texttt{pack\_sequences\_flat}, \texttt{route\_bytes}) that accept contiguous buffers (from \texttt{array('I')}, NumPy \texttt{.tobytes()}, or \texttt{memoryview}) in $O(1)$ pointer acquisition time.
+  \item \textbf{Intermediate Heap Copies on Checkpoint Loads.} Copying mapped Safetensors slices into intermediate Rust \texttt{Vec<u8>} buffers and then into Python \texttt{bytes} objects caused a $2\times$ memory amplification and actually ran \emph{slower} ($0.28\times$) than CPython's C-buffered \texttt{file.read()} for warm-cache 64\,MiB files. Introducing \texttt{MmapTensorView} via the CPython Buffer Protocol eliminated both copies entirely, transforming the same 64\,MiB selective load from $0.28\times$ into a $59.6\times$--$131.96\times$ speedup (and $225.9\times$ at 128\,MiB).
+\end{enumerate}
+
+\begin{figure}[t]
+  \centering
+  \resizebox{\linewidth}{!}{%
+  \begin{tikzpicture}[
+    font=\small,
+    box/.style={draw=wfSlate, semithick, rounded corners=2pt, fill=white, align=center, inner sep=5pt, minimum height=0.85cm},
+    good/.style={draw=wfTeal, thick, rounded corners=2pt, fill=wfTeal!8, align=center, inner sep=5pt, minimum height=0.85cm},
+    bad/.style={draw=wfRust, semithick, rounded corners=2pt, fill=wfRust!7, align=center, inner sep=5pt, minimum height=0.85cm},
+    arr/.style={-{Stealth[length=2.2mm]}, thick}
+  ]
+    % Top path: Traditional Python copy chain
+    \node[font=\footnotesize\bfseries\color{wfRust}, anchor=west] at (0, 2.35) {(A) Traditional Python Sequential Load (3 Copies + Heap Allocation)};
+    \node[box, minimum width=2.4cm, anchor=west] (a1) at (0, 1.55) {\texttt{.safetensors}\\{\scriptsize OS Page Cache}};
+    \node[bad, minimum width=2.8cm, right=8mm of a1] (a2) {\texttt{f.read(e - s)}\\{\scriptsize Kernel $\to$ User Copy}};
+    \node[bad, minimum width=2.9cm, right=8mm of a2] (a3) {\texttt{PyBytes} Heap\\{\scriptsize Full Tensor Allocation}};
+    \node[bad, minimum width=3.1cm, right=8mm of a3] (a4) {PyTorch Tensor\\{\scriptsize \texttt{frombuffer} / Copy}};
+    \draw[arr, color=wfRust] (a1) -- node[above, font=\tiny]{read()} (a2);
+    \draw[arr, color=wfRust] (a2) -- node[above, font=\tiny]{malloc} (a3);
+    \draw[arr, color=wfRust] (a3) -- node[above, font=\tiny]{wrap} (a4);
+
+    % Bottom path: WarpFabric Zero-Copy Buffer Protocol
+    \node[font=\footnotesize\bfseries\color{wfTeal}, anchor=west] at (0, 0.45) {(B) WarpFabric Zero-Copy \texttt{MmapTensorView} (0 Bytes Copied, \texttt{Arc}-Pinned)};
+    \node[box, minimum width=2.4cm, anchor=west] (b1) at (0, -0.35) {\texttt{.safetensors}\\{\scriptsize Read-Only \texttt{mmap}}};
+    \node[good, minimum width=3.1cm, right=8mm of b1] (b2) {\texttt{Arc<SafetensorsMmap>}\\{\scriptsize Bounds-Validated Slice}};
+    \node[good, minimum width=3.2cm, right=8mm of b2] (b3) {\texttt{MmapTensorView}\\{\scriptsize \texttt{PyBuffer\_FillInfo} (RO)}};
+    \node[good, minimum width=2.7cm, right=8mm of b3] (b4) {\texttt{memoryview} /\\{\scriptsize \texttt{torch.frombuffer}}};
+    \draw[arr, color=wfTeal] (b1) -- node[above, font=\tiny]{0-copy VA} (b2);
+    \draw[arr, color=wfTeal] (b2) -- node[above, font=\tiny]{\texttt{Arc::clone}} (b3);
+    \draw[arr, color=wfTeal] (b3) -- node[above, font=\tiny]{ptr + len} (b4);
+  \end{tikzpicture}%
+  }
+  \caption{\textbf{Memory ownership lifecycle of WarpFabric's zero-copy CPython Buffer Protocol views vs.\ traditional Python loading.} Each \texttt{MmapTensorView} holds a strong \texttt{Arc<SafetensorsMmap>} reference, pinning the underlying read-only memory mapping for the exact lifetime of any Python \texttt{memoryview} or \texttt{torch.frombuffer} consumer without copying a single tensor byte.}
+  \label{fig:buffer_protocol}
+\end{figure}
+
+\subsection{Memory Safety Invariants and \texttt{unsafe} Surface Audit}
+
+Rust's type system guarantees freedom from data races and use-after-free bugs across all safe code, but interfacing with OS memory mappings (\texttt{memmap2::Mmap}) and CPython's C-ABI Buffer Protocol (\texttt{PyBuffer\_FillInfo}) requires localized \texttt{unsafe} blocks. To ensure auditability, WarpFabric minimizes its \texttt{unsafe} surface to exactly three encapsulated sites across the entire workspace (\Cref{tab:unsafe_audit}) and enforces the following formal lifetime invariant.
+
+\begin{invariant}[Zero-Copy Buffer Protocol Lifetime Safety]
+\label{inv:buffer_safety}
+Let $M$ denote a read-only \texttt{SafetensorsMmap} instance owning a virtual memory mapping $[p_0, p_0 + L)$ of length $L$, and let $V$ be a Python-visible \texttt{MmapTensorView} holding a cloned \texttt{Arc<SafetensorsMmap>} pointing to $M$ and validated payload bounds $[s, e)$ with $8 + h + e \le L$. When CPython invokes \texttt{\_\_getbuffer\_\_(V, view, flags)}, \texttt{PyBuffer\_FillInfo} populates \texttt{view->obj = Py\_NewRef(V)}, \texttt{view->buf = p\_0 + 8 + h + s}, \texttt{view->len = e - s}, and \texttt{view->readonly = 1}. Then:
+\begin{enumerate}[leftmargin=1.5em]
+  \item No Python consumer can obtain a writable buffer view (\texttt{PyBUF\_WRITABLE} fails cleanly with \texttt{BufferError});
+  \item CPython retains a strong Python reference to $V$ until every exported \texttt{Py\_buffer} is released via \texttt{PyBuffer\_Release}, which transitively retains $V$'s \texttt{Arc<SafetensorsMmap>} reference count $\ge 1$, guaranteeing that \texttt{munmap} cannot execute while any Python \texttt{memoryview} or PyTorch tensor references the mapped region;
+  \item Every byte address in $[p_0 + 8 + h + s,\; p_0 + 8 + h + e)$ was bounds-checked against $L$ at \texttt{open()} time prior to exposing $V$.
+\end{enumerate}
+\end{invariant}
+
+\begin{proof}[Safety Argument]
+Condition (1) is enforced by passing \texttt{readonly = 1} to \texttt{PyBuffer\_FillInfo}, which checks \texttt{(flags \& PyBUF\_WRITABLE)} and returns $-1$ with a \texttt{BufferError} exception if write access is requested; our wrapper immediately converts non-zero return codes into \texttt{Err(PyErr::fetch(py))}. Condition (2) follows from CPython's PEP~3118 protocol contract: \texttt{PyBuffer\_FillInfo} increments \texttt{Py\_INCREF(slf.as\_ptr())} and stores it in \texttt{view->obj}, decrementing it only upon \texttt{PyBuffer\_Release}. Because \texttt{PyMmapTensorView::drop} runs only when Python's reference count reaches zero, its owned \texttt{Arc<SafetensorsMmap>} stays alive for the strict superset of every exported buffer's lifetime. Condition (3) is verified once during \texttt{SafetensorsMmap::open}, which rejects any file where $s > e$ or $8 + h + e > L$. Under the standard POSIX assumption that the backing checkpoint file is immutable while mapped (common to all read-only \texttt{mmap} checkpoint readers including Hugging Face \texttt{safetensors}), no out-of-bounds read, dangling pointer, or data race can occur.
+\end{proof}
+
+\begin{table}[t]
+  \centering
+  \caption{\textbf{Complete audit of all \texttt{unsafe} sites across the entire WarpFabric workspace.}}
+  \label{tab:unsafe_audit}
+  \footnotesize
+  \begin{tabularx}{\linewidth}{@{}lllX@{}}
+    \toprule
+    \textbf{Crate / File} & \textbf{Line Site} & \textbf{Operation} & \textbf{Safety Justification \& Guard} \\
+    \midrule
+    \texttt{warpfabric-core/safetensors.rs} & \texttt{open()} & \texttt{Mmap::map(\&file)} & Read-only mapping; header length capped at 100\,MiB; all tensor offsets bounds-checked against file length before any slice access. \\
+    \texttt{warpfabric-core/dataloader.rs} & \texttt{open()} & \texttt{Mmap::map(\&file)} & Read-only mapping; \texttt{num\_records = mmap.len() / record\_bytes} guarantees every record index lies strictly inside mapped bounds. \\
+    \texttt{warpfabric-py/lib.rs} & \texttt{\_\_getbuffer\_\_} & \texttt{PyBuffer\_FillInfo} & Enforces \texttt{readonly = 1}; pins \texttt{Arc<SafetensorsMmap>} inside \texttt{PyMmapTensorView} per \Cref{inv:buffer_safety}. \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\subsection{Concurrency Model and GIL Release Policy}
+
+WarpFabric never spawns Python worker subprocesses. All CPU-parallel operations---contiguous Safetensors parallel copies, batch binary shard gathers, and multi-core tokenization---release CPython's GIL via \texttt{py.allow\_threads(|| ...)} and dispatch work onto Rayon's global work-stealing thread pool. Shared mutable indices (\texttt{TieredKvCache} and \texttt{PrefixDualPathRouter::block\_locations}) rely on sharded lock-striping (\texttt{DashMap}) paired with \texttt{parking\_lot} mutexes/read-write locks and atomic counters (\texttt{AtomicU64} with explicit \texttt{Acquire}/\texttt{Release} ordering), avoiding global lock contention while preserving single-process address-space sharing.

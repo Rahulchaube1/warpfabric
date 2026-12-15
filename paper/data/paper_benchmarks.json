@@ -1,0 +1,916 @@
+{
+  "host": {
+    "os": "Linux-6.18.65-x86_64-with-glibc2.39",
+    "python": "3.12.16",
+    "cpu_count": 2,
+    "warpfabric_version": "0.1.0"
+  },
+  "safetensors_sweep": [
+    {
+      "total_mib": 4,
+      "active_mib": 3.0,
+      "python": {
+        "n": 7,
+        "median_ms": 0.7026630009931978,
+        "mean_ms": 1.0694172862193747,
+        "std_ms": 0.6339708858314639,
+        "min_ms": 0.6029930009390227,
+        "p95_ms": 2.054069000223535,
+        "max_ms": 2.054069000223535
+      },
+      "wf_mmap": {
+        "n": 7,
+        "median_ms": 0.12641499961318914,
+        "mean_ms": 0.14132714308548852,
+        "std_ms": 0.030250146448757426,
+        "min_ms": 0.12132299889344722,
+        "p95_ms": 0.20193100135657005,
+        "max_ms": 0.20193100135657005
+      },
+      "wf_stream": {
+        "n": 7,
+        "median_ms": 8.097326001006877,
+        "mean_ms": 8.332685000173765,
+        "std_ms": 2.8523921618103967,
+        "min_ms": 5.033476001699455,
+        "p95_ms": 13.336984999114065,
+        "max_ms": 13.336984999114065
+      },
+      "speedup_mmap": 5.558383128135433,
+      "speedup_stream": 0.08677716580829571
+    },
+    {
+      "total_mib": 16,
+      "active_mib": 12.0,
+      "python": {
+        "n": 7,
+        "median_ms": 2.9836829999112524,
+        "mean_ms": 5.566418571366479,
+        "std_ms": 5.474119495462064,
+        "min_ms": 2.6870380006585037,
+        "p95_ms": 17.44056899951829,
+        "max_ms": 17.44056899951829
+      },
+      "wf_mmap": {
+        "n": 7,
+        "median_ms": 0.18148199887946248,
+        "mean_ms": 0.20334228533361706,
+        "std_ms": 0.05324954674186642,
+        "min_ms": 0.1576390004629502,
+        "p95_ms": 0.30044799859751947,
+        "max_ms": 0.30044799859751947
+      },
+      "wf_stream": {
+        "n": 7,
+        "median_ms": 3.8745530000596773,
+        "mean_ms": 8.823048285453947,
+        "std_ms": 10.186277976075932,
+        "min_ms": 3.5921740000048885,
+        "p95_ms": 30.83492599944293,
+        "max_ms": 30.83492599944293
+      },
+      "speedup_mmap": 16.440655372618902,
+      "speedup_stream": 0.7700715411210781
+    },
+    {
+      "total_mib": 32,
+      "active_mib": 24.0,
+      "python": {
+        "n": 7,
+        "median_ms": 6.0998799999651965,
+        "mean_ms": 6.816258142602497,
+        "std_ms": 1.8108853120525723,
+        "min_ms": 5.892975999813643,
+        "p95_ms": 10.878832999878796,
+        "max_ms": 10.878832999878796
+      },
+      "wf_mmap": {
+        "n": 7,
+        "median_ms": 0.18695200014917646,
+        "mean_ms": 0.1900054287814003,
+        "std_ms": 0.023241365504247755,
+        "min_ms": 0.16677500025252812,
+        "p95_ms": 0.23497100119129755,
+        "max_ms": 0.23497100119129755
+      },
+      "wf_stream": {
+        "n": 7,
+        "median_ms": 8.910488999390509,
+        "mean_ms": 13.317954285542198,
+        "std_ms": 7.448422395070906,
+        "min_ms": 8.772401000896934,
+        "p95_ms": 24.522485999113997,
+        "max_ms": 24.522485999113997
+      },
+      "speedup_mmap": 32.62805423369559,
+      "speedup_stream": 0.6845729791465359
+    },
+    {
+      "total_mib": 64,
+      "active_mib": 48.0,
+      "python": {
+        "n": 7,
+        "median_ms": 11.872840001160512,
+        "mean_ms": 13.439391285698678,
+        "std_ms": 3.765451584434033,
+        "min_ms": 11.779041999034234,
+        "p95_ms": 21.955862001050264,
+        "max_ms": 21.955862001050264
+      },
+      "wf_mmap": {
+        "n": 7,
+        "median_ms": 0.1992289999179775,
+        "mean_ms": 0.2001767141856752,
+        "std_ms": 0.010627176211274892,
+        "min_ms": 0.186969000424142,
+        "p95_ms": 0.2208320001955144,
+        "max_ms": 0.2208320001955144
+      },
+      "wf_stream": {
+        "n": 7,
+        "median_ms": 45.84527400038496,
+        "mean_ms": 49.421362286531284,
+        "std_ms": 8.110297297140677,
+        "min_ms": 44.86346000157937,
+        "p95_ms": 67.53195900091669,
+        "max_ms": 67.53195900091669
+      },
+      "speedup_mmap": 59.59393464831202,
+      "speedup_stream": 0.2589763123906908
+    },
+    {
+      "total_mib": 128,
+      "active_mib": 96.0,
+      "python": {
+        "n": 7,
+        "median_ms": 45.54856600043422,
+        "mean_ms": 45.47089114255089,
+        "std_ms": 0.6776014843800203,
+        "min_ms": 44.62239099848375,
+        "p95_ms": 46.21314900032303,
+        "max_ms": 46.21314900032303
+      },
+      "wf_mmap": {
+        "n": 7,
+        "median_ms": 0.20165599926258437,
+        "mean_ms": 0.21599157168696234,
+        "std_ms": 0.03158998387071559,
+        "min_ms": 0.18963700131280348,
+        "p95_ms": 0.272667999524856,
+        "max_ms": 0.272667999524856
+      },
+      "wf_stream": {
+        "n": 7,
+        "median_ms": 91.8498669998371,
+        "mean_ms": 92.14012957142715,
+        "std_ms": 2.3134019468306093,
+        "min_ms": 88.3933219993196,
+        "p95_ms": 95.32709700033593,
+        "max_ms": 95.32709700033593
+      },
+      "speedup_mmap": 225.87260566011528,
+      "speedup_stream": 0.4959023620634639
+    }
+  ],
+  "head_to_head": {
+    "kv_prefix_hash": {
+      "python": {
+        "n": 7,
+        "median_ms": 2.2850410005048616,
+        "mean_ms": 2.30816314225584,
+        "std_ms": 0.06805318975673597,
+        "min_ms": 2.2386689997802023,
+        "p95_ms": 2.451907999784453,
+        "max_ms": 2.451907999784453
+      },
+      "warpfabric": {
+        "n": 7,
+        "median_ms": 0.5107189990667393,
+        "mean_ms": 0.5194859997053365,
+        "std_ms": 0.06952813225547691,
+        "min_ms": 0.4595159989548847,
+        "p95_ms": 0.6691569997201441,
+        "max_ms": 0.6691569997201441
+      },
+      "speedup": 4.474164863027268
+    },
+    "ffd_packing": {
+      "python": {
+        "n": 7,
+        "median_ms": 242.52048899870715,
+        "mean_ms": 235.5483514282761,
+        "std_ms": 12.507576886872526,
+        "min_ms": 219.77466299904336,
+        "p95_ms": 247.15376399944944,
+        "max_ms": 247.15376399944944
+      },
+      "warpfabric": {
+        "n": 7,
+        "median_ms": 31.206741999994847,
+        "mean_ms": 36.84791028587954,
+        "std_ms": 10.996921029580873,
+        "min_ms": 30.39170599913632,
+        "p95_ms": 60.30141600058414,
+        "max_ms": 60.30141600058414
+      },
+      "speedup": 7.771413273412111,
+      "meta": {
+        "output_packs": 987,
+        "utilization": 0.9987154789608662,
+        "padding_reduction": 5.065856129685917
+      }
+    },
+    "tokenizer": {
+      "python": {
+        "n": 7,
+        "median_ms": 239.91156299962313,
+        "mean_ms": 243.05031800005443,
+        "std_ms": 13.648791470905559,
+        "min_ms": 229.55196199836791,
+        "p95_ms": 269.76412500152946,
+        "max_ms": 269.76412500152946
+      },
+      "warpfabric": {
+        "n": 7,
+        "median_ms": 12.73938300073496,
+        "mean_ms": 18.099974285827816,
+        "std_ms": 7.957214645528674,
+        "min_ms": 10.652684000888257,
+        "p95_ms": 26.777471000968944,
+        "max_ms": 26.777471000968944
+      },
+      "speedup": 18.83227492146065
+    },
+    "dataloader": {
+      "python": {
+        "n": 7,
+        "median_ms": 107.73420199984685,
+        "mean_ms": 111.01811557143394,
+        "std_ms": 6.157414250856087,
+        "min_ms": 104.82520499863313,
+        "p95_ms": 120.40668699955859,
+        "max_ms": 120.40668699955859
+      },
+      "warpfabric": {
+        "n": 7,
+        "median_ms": 18.949893999888445,
+        "mean_ms": 20.721188285668696,
+        "std_ms": 7.0290748899674345,
+        "min_ms": 14.9220069997682,
+        "p95_ms": 35.73685999981535,
+        "max_ms": 35.73685999981535
+      },
+      "speedup": 5.685213964810624
+    },
+    "router": {
+      "python": {
+        "n": 7,
+        "median_ms": 264.9782940006844,
+        "mean_ms": 270.63776042866397,
+        "std_ms": 16.244700208269503,
+        "min_ms": 259.5641810003144,
+        "p95_ms": 306.82404000071983,
+        "max_ms": 306.82404000071983
+      },
+      "warpfabric": {
+        "n": 7,
+        "median_ms": 134.86195899895392,
+        "mean_ms": 135.02267885736987,
+        "std_ms": 3.1655653455118937,
+        "min_ms": 132.42893000096956,
+        "p95_ms": 141.78172900028585,
+        "max_ms": 141.78172900028585
+      },
+      "speedup": 1.9648112482389475
+    }
+  },
+  "ffd_distributions": [
+    {
+      "distribution": "Uniform (64\u20131536)",
+      "mean_len": 794.7655,
+      "output_packs": 777,
+      "utilization_pct": 99.88908411759975,
+      "padding_reduction": 5.148005148005148,
+      "elapsed_ms": 17.260706999877584
+    },
+    {
+      "distribution": "Bimodal (SFT/Chat)",
+      "mean_len": 729.53775,
+      "output_packs": 714,
+      "utilization_pct": 99.78140181853992,
+      "padding_reduction": 5.602240896358543,
+      "elapsed_ms": 16.370555000321474
+    },
+    {
+      "distribution": "Heavy-Tail (Agent CoT)",
+      "mean_len": 387.28425,
+      "output_packs": 383,
+      "utilization_pct": 98.74863587222585,
+      "padding_reduction": 10.443864229765014,
+      "elapsed_ms": 8.758482999837724
+    },
+    {
+      "distribution": "Short Queries (32\u2013512)",
+      "mean_len": 272.14575,
+      "output_packs": 266,
+      "utilization_pct": 99.91253157307331,
+      "padding_reduction": 15.037593984962406,
+      "elapsed_ms": 6.139476001408184
+    }
+  ],
+  "router_scaling": [
+    {
+      "workers": 8,
+      "median_us_per_req": 26.395650500489864,
+      "req_per_sec": 37885.02958021215,
+      "bitset_mode": "u128 stack"
+    },
+    {
+      "workers": 16,
+      "median_us_per_req": 26.76596800029074,
+      "req_per_sec": 37360.875571140845,
+      "bitset_mode": "u128 stack"
+    },
+    {
+      "workers": 32,
+      "median_us_per_req": 27.08119050021196,
+      "req_per_sec": 36925.99850778987,
+      "bitset_mode": "u128 stack"
+    },
+    {
+      "workers": 64,
+      "median_us_per_req": 27.00227300010738,
+      "req_per_sec": 37033.919329532866,
+      "bitset_mode": "u128 stack"
+    },
+    {
+      "workers": 128,
+      "median_us_per_req": 27.85257549930975,
+      "req_per_sec": 35903.32247819532,
+      "bitset_mode": "u128 stack"
+    },
+    {
+      "workers": 192,
+      "median_us_per_req": 28.604497500055004,
+      "req_per_sec": 34959.53739435825,
+      "bitset_mode": "u128 + overflow"
+    },
+    {
+      "workers": 256,
+      "median_us_per_req": 28.862361499705003,
+      "req_per_sec": 34647.19960666492,
+      "bitset_mode": "u128 + overflow"
+    }
+  ],
+  "kv_prefix_vs_modular": {
+    "survival_curve": [
+      {
+        "mutated_block": 0,
+        "prefix_hit_pct": 0.0,
+        "modular_hit_pct": 93.75
+      },
+      {
+        "mutated_block": 1,
+        "prefix_hit_pct": 6.25,
+        "modular_hit_pct": 93.75
+      },
+      {
+        "mutated_block": 2,
+        "prefix_hit_pct": 12.5,
+        "modular_hit_pct": 93.75
+      },
+      {
+        "mutated_block": 3,
+        "prefix_hit_pct": 18.75,
+        "modular_hit_pct": 93.75
+      },
+      {
+        "mutated_block": 4,
+        "prefix_hit_pct": 25.0,
+        "modular_hit_pct": 93.75
+      },
+      {
+        "mutated_block": 5,
+        "prefix_hit_pct": 31.25,
+        "modular_hit_pct": 93.75
+      },
+      {
+        "mutated_block": 6,
+        "prefix_hit_pct": 37.5,
+        "modular_hit_pct": 93.75
+      },
+      {
+        "mutated_block": 7,
+        "prefix_hit_pct": 43.75,
+        "modular_hit_pct": 93.75
+      },
+      {
+        "mutated_block": 8,
+        "prefix_hit_pct": 50.0,
+        "modular_hit_pct": 93.75
+      },
+      {
+        "mutated_block": 9,
+        "prefix_hit_pct": 56.25,
+        "modular_hit_pct": 93.75
+      },
+      {
+        "mutated_block": 10,
+        "prefix_hit_pct": 62.5,
+        "modular_hit_pct": 93.75
+      },
+      {
+        "mutated_block": 11,
+        "prefix_hit_pct": 68.75,
+        "modular_hit_pct": 93.75
+      },
+      {
+        "mutated_block": 12,
+        "prefix_hit_pct": 75.0,
+        "modular_hit_pct": 93.75
+      },
+      {
+        "mutated_block": 13,
+        "prefix_hit_pct": 81.25,
+        "modular_hit_pct": 93.75
+      },
+      {
+        "mutated_block": 14,
+        "prefix_hit_pct": 87.5,
+        "modular_hit_pct": 93.75
+      },
+      {
+        "mutated_block": 15,
+        "prefix_hit_pct": 93.75,
+        "modular_hit_pct": 93.75
+      }
+    ],
+    "ram_hit_us": 0.5273646249861486,
+    "disk_promote_us": 53.83499990330165,
+    "cache_stats": {
+      "ram_blocks": 16,
+      "ram_bytes": 65536,
+      "ram_capacity_bytes": 65536,
+      "disk_blocks": 64,
+      "disk_bytes": 262144,
+      "hits_ram": 8000,
+      "hits_disk": 16,
+      "misses": 0,
+      "spills_to_disk": 64,
+      "promotions_to_ram": 16,
+      "evictions_dropped": 0,
+      "hit_rate": 1.0
+    }
+  },
+  "planner_models": {
+    "inference": [
+      {
+        "model_name": "Llama-3.1-8B",
+        "mode": "inference",
+        "total_gpus": 1,
+        "parallelism": {
+          "dp": 1,
+          "tp": 1,
+          "pp": 1,
+          "cp": 1,
+          "ep": 1
+        },
+        "weights_gb_per_gpu": 14.957040548324583,
+        "kv_cache_gb_per_gpu": 4.0,
+        "optimizer_gb_per_gpu": 0.0,
+        "gradients_gb_per_gpu": 0.0,
+        "activations_gb_per_gpu": 0.000244140625,
+        "runtime_overhead_gb": 1.5,
+        "total_vram_gb_per_gpu": 20.457284688949585,
+        "vram_capacity_gb_per_gpu": 24.0,
+        "utilization_pct": 85.2386862039566,
+        "headroom_gb": 3.542715311050415,
+        "will_oom": false,
+        "kv_bytes_per_token": 131072.0,
+        "checkpoint_total_gb": 14.957040548324583,
+        "sync_checkpoint_stall_secs": 0.0,
+        "recommendation": "SAFE: Deploy with TP=1, PP=1, DP=1 (EP=1). 3.5 GB headroom per GPU; enable WarpFabric VTM NVMe KV spillover for >4 concurrent agent sessions."
+      },
+      {
+        "model_name": "Qwen3-32B",
+        "mode": "inference",
+        "total_gpus": 1,
+        "parallelism": {
+          "dp": 1,
+          "tp": 1,
+          "pp": 1,
+          "cp": 1,
+          "ep": 1
+        },
+        "weights_gb_per_gpu": 61.09476089477538,
+        "kv_cache_gb_per_gpu": 8.0,
+        "optimizer_gb_per_gpu": 0.0,
+        "gradients_gb_per_gpu": 0.0,
+        "activations_gb_per_gpu": 0.00030517578125,
+        "runtime_overhead_gb": 1.5,
+        "total_vram_gb_per_gpu": 70.59506607055664,
+        "vram_capacity_gb_per_gpu": 80.0,
+        "utilization_pct": 88.2438325881958,
+        "headroom_gb": 9.40493392944336,
+        "will_oom": false,
+        "kv_bytes_per_token": 262144.0,
+        "checkpoint_total_gb": 61.09476089477538,
+        "sync_checkpoint_stall_secs": 0.0,
+        "recommendation": "SAFE: Deploy with TP=1, PP=1, DP=1 (EP=1). 9.4 GB headroom per GPU; enable WarpFabric VTM NVMe KV spillover for >4 concurrent agent sessions."
+      },
+      {
+        "model_name": "Llama-3.3-70B",
+        "mode": "inference",
+        "total_gpus": 4,
+        "parallelism": {
+          "dp": 1,
+          "tp": 4,
+          "pp": 1,
+          "cp": 1,
+          "ep": 1
+        },
+        "weights_gb_per_gpu": 32.87568688392639,
+        "kv_cache_gb_per_gpu": 10.0,
+        "optimizer_gb_per_gpu": 0.0,
+        "gradients_gb_per_gpu": 0.0,
+        "activations_gb_per_gpu": 0.0009765625,
+        "runtime_overhead_gb": 1.5,
+        "total_vram_gb_per_gpu": 44.37666344642639,
+        "vram_capacity_gb_per_gpu": 80.0,
+        "utilization_pct": 55.47082930803299,
+        "headroom_gb": 35.62333655357361,
+        "will_oom": false,
+        "kv_bytes_per_token": 327680.0,
+        "checkpoint_total_gb": 131.50274753570557,
+        "sync_checkpoint_stall_secs": 0.0,
+        "recommendation": "SAFE: Deploy with TP=4, PP=1, DP=1 (EP=1). 35.6 GB headroom per GPU; enable WarpFabric VTM NVMe KV spillover for >8 concurrent agent sessions."
+      },
+      {
+        "model_name": "Mixtral-8x22B",
+        "mode": "inference",
+        "total_gpus": 4,
+        "parallelism": {
+          "dp": 1,
+          "tp": 4,
+          "pp": 1,
+          "cp": 1,
+          "ep": 4
+        },
+        "weights_gb_per_gpu": 32.82912075519562,
+        "kv_cache_gb_per_gpu": 3.5,
+        "optimizer_gb_per_gpu": 0.0,
+        "gradients_gb_per_gpu": 0.0,
+        "activations_gb_per_gpu": 0.000732421875,
+        "runtime_overhead_gb": 1.5,
+        "total_vram_gb_per_gpu": 37.82985317707062,
+        "vram_capacity_gb_per_gpu": 80.0,
+        "utilization_pct": 47.28731647133827,
+        "headroom_gb": 42.17014682292938,
+        "will_oom": false,
+        "kv_bytes_per_token": 114688.0,
+        "checkpoint_total_gb": 131.31648302078247,
+        "sync_checkpoint_stall_secs": 0.0,
+        "recommendation": "SAFE: Deploy with TP=4, PP=1, DP=1 (EP=4). 42.2 GB headroom per GPU; enable WarpFabric VTM NVMe KV spillover for >8 concurrent agent sessions."
+      },
+      {
+        "model_name": "Qwen3-235B-A22B",
+        "mode": "inference",
+        "total_gpus": 8,
+        "parallelism": {
+          "dp": 2,
+          "tp": 4,
+          "pp": 1,
+          "cp": 1,
+          "ep": 4
+        },
+        "weights_gb_per_gpu": 54.71520125865936,
+        "kv_cache_gb_per_gpu": 11.75,
+        "optimizer_gb_per_gpu": 0.0,
+        "gradients_gb_per_gpu": 0.0,
+        "activations_gb_per_gpu": 0.0009765625,
+        "runtime_overhead_gb": 1.5,
+        "total_vram_gb_per_gpu": 67.96617782115936,
+        "vram_capacity_gb_per_gpu": 80.0,
+        "utilization_pct": 84.9577222764492,
+        "headroom_gb": 12.033822178840637,
+        "will_oom": false,
+        "kv_bytes_per_token": 96256.0,
+        "checkpoint_total_gb": 218.86080503463745,
+        "sync_checkpoint_stall_secs": 0.0,
+        "recommendation": "SAFE: Deploy with TP=4, PP=1, DP=2 (EP=4). 12.0 GB headroom per GPU; enable WarpFabric VTM NVMe KV spillover for >16 concurrent agent sessions."
+      },
+      {
+        "model_name": "Llama-3.1-405B",
+        "mode": "inference",
+        "total_gpus": 16,
+        "parallelism": {
+          "dp": 2,
+          "tp": 8,
+          "pp": 1,
+          "cp": 1,
+          "ep": 1
+        },
+        "weights_gb_per_gpu": 47.1482053399086,
+        "kv_cache_gb_per_gpu": 15.75,
+        "optimizer_gb_per_gpu": 0.0,
+        "gradients_gb_per_gpu": 0.0,
+        "activations_gb_per_gpu": 0.00390625,
+        "runtime_overhead_gb": 1.5,
+        "total_vram_gb_per_gpu": 64.4021115899086,
+        "vram_capacity_gb_per_gpu": 80.0,
+        "utilization_pct": 80.50263948738575,
+        "headroom_gb": 15.5978884100914,
+        "will_oom": false,
+        "kv_bytes_per_token": 258048.0,
+        "checkpoint_total_gb": 377.1856427192688,
+        "sync_checkpoint_stall_secs": 0.0,
+        "recommendation": "SAFE: Deploy with TP=8, PP=1, DP=2 (EP=1). 15.6 GB headroom per GPU; enable WarpFabric VTM NVMe KV spillover for >16 concurrent agent sessions."
+      },
+      {
+        "model_name": "DeepSeek-V3-671B (MLA+MoE)",
+        "mode": "inference",
+        "total_gpus": 16,
+        "parallelism": {
+          "dp": 1,
+          "tp": 8,
+          "pp": 2,
+          "cp": 1,
+          "ep": 8
+        },
+        "weights_gb_per_gpu": 39.05734047293663,
+        "kv_cache_gb_per_gpu": 2.14453125,
+        "optimizer_gb_per_gpu": 0.0,
+        "gradients_gb_per_gpu": 0.0,
+        "activations_gb_per_gpu": 0.00341796875,
+        "runtime_overhead_gb": 1.5,
+        "total_vram_gb_per_gpu": 42.70528969168663,
+        "vram_capacity_gb_per_gpu": 80.0,
+        "utilization_pct": 53.38161211460829,
+        "headroom_gb": 37.29471030831337,
+        "will_oom": false,
+        "kv_bytes_per_token": 35136.0,
+        "checkpoint_total_gb": 624.9174475669861,
+        "sync_checkpoint_stall_secs": 0.0,
+        "recommendation": "SAFE: Deploy with TP=8, PP=2, DP=1 (EP=8). 37.3 GB headroom per GPU; enable WarpFabric VTM NVMe KV spillover for >32 concurrent agent sessions."
+      }
+    ],
+    "training": [
+      {
+        "model_name": "Llama-3.1-8B",
+        "mode": "training-full",
+        "total_gpus": 8,
+        "parallelism": {
+          "dp": 8,
+          "tp": 1,
+          "pp": 1,
+          "cp": 1,
+          "ep": 1
+        },
+        "weights_gb_per_gpu": 14.957040548324583,
+        "kv_cache_gb_per_gpu": 0.0,
+        "optimizer_gb_per_gpu": 89.7422432899475,
+        "gradients_gb_per_gpu": 14.957040548324583,
+        "activations_gb_per_gpu": 5.76,
+        "runtime_overhead_gb": 2.5,
+        "total_vram_gb_per_gpu": 127.91632438659667,
+        "vram_capacity_gb_per_gpu": 80.0,
+        "utilization_pct": 159.89540548324584,
+        "headroom_gb": -47.91632438659667,
+        "will_oom": true,
+        "kv_bytes_per_token": 131072.0,
+        "checkpoint_total_gb": 104.69928383827208,
+        "sync_checkpoint_stall_secs": 52.34964191913604,
+        "recommendation": "OOM RISK (127.9 GB > 80.0 GB)! Enable ZeRO-3/FSDP2, activation checkpointing, LoRA, or increase cluster GPUs."
+      },
+      {
+        "model_name": "Llama-3.1-8B",
+        "mode": "training-full",
+        "total_gpus": 8,
+        "parallelism": {
+          "dp": 8,
+          "tp": 1,
+          "pp": 1,
+          "cp": 1,
+          "ep": 1
+        },
+        "weights_gb_per_gpu": 14.957040548324583,
+        "kv_cache_gb_per_gpu": 0.0,
+        "optimizer_gb_per_gpu": 11.217780411243437,
+        "gradients_gb_per_gpu": 14.957040548324583,
+        "activations_gb_per_gpu": 5.76,
+        "runtime_overhead_gb": 2.5,
+        "total_vram_gb_per_gpu": 49.3918615078926,
+        "vram_capacity_gb_per_gpu": 80.0,
+        "utilization_pct": 61.73982688486574,
+        "headroom_gb": 30.6081384921074,
+        "will_oom": false,
+        "kv_bytes_per_token": 131072.0,
+        "checkpoint_total_gb": 104.69928383827208,
+        "sync_checkpoint_stall_secs": 52.34964191913604,
+        "recommendation": "SAFE: Use DP=8, TP=1, CP=1, EP=1 (ZeRO-1). Synchronous checkpoint (105 GB) would stall all 8 GPUs for 52.3s \u2014 enable WarpFabric CoW async checkpointing for 0s GPU stall."
+      },
+      {
+        "model_name": "Llama-3.1-8B",
+        "mode": "training-full",
+        "total_gpus": 8,
+        "parallelism": {
+          "dp": 8,
+          "tp": 1,
+          "pp": 1,
+          "cp": 1,
+          "ep": 1
+        },
+        "weights_gb_per_gpu": 14.957040548324583,
+        "kv_cache_gb_per_gpu": 0.0,
+        "optimizer_gb_per_gpu": 11.217780411243437,
+        "gradients_gb_per_gpu": 1.869630068540573,
+        "activations_gb_per_gpu": 5.76,
+        "runtime_overhead_gb": 2.5,
+        "total_vram_gb_per_gpu": 36.30445102810859,
+        "vram_capacity_gb_per_gpu": 80.0,
+        "utilization_pct": 45.380563785135735,
+        "headroom_gb": 43.69554897189141,
+        "will_oom": false,
+        "kv_bytes_per_token": 131072.0,
+        "checkpoint_total_gb": 104.69928383827208,
+        "sync_checkpoint_stall_secs": 52.34964191913604,
+        "recommendation": "SAFE: Use DP=8, TP=1, CP=1, EP=1 (ZeRO-2). Synchronous checkpoint (105 GB) would stall all 8 GPUs for 52.3s \u2014 enable WarpFabric CoW async checkpointing for 0s GPU stall."
+      },
+      {
+        "model_name": "Llama-3.1-8B",
+        "mode": "training-full",
+        "total_gpus": 8,
+        "parallelism": {
+          "dp": 8,
+          "tp": 1,
+          "pp": 1,
+          "cp": 1,
+          "ep": 1
+        },
+        "weights_gb_per_gpu": 1.869630068540573,
+        "kv_cache_gb_per_gpu": 0.0,
+        "optimizer_gb_per_gpu": 11.217780411243437,
+        "gradients_gb_per_gpu": 1.869630068540573,
+        "activations_gb_per_gpu": 5.76,
+        "runtime_overhead_gb": 2.5,
+        "total_vram_gb_per_gpu": 23.217040548324583,
+        "vram_capacity_gb_per_gpu": 80.0,
+        "utilization_pct": 29.021300685405727,
+        "headroom_gb": 56.78295945167542,
+        "will_oom": false,
+        "kv_bytes_per_token": 131072.0,
+        "checkpoint_total_gb": 104.69928383827208,
+        "sync_checkpoint_stall_secs": 52.34964191913604,
+        "recommendation": "SAFE: Use DP=8, TP=1, CP=1, EP=1 (ZeRO-3). Synchronous checkpoint (105 GB) would stall all 8 GPUs for 52.3s \u2014 enable WarpFabric CoW async checkpointing for 0s GPU stall."
+      },
+      {
+        "model_name": "Llama-3.3-70B",
+        "mode": "training-full",
+        "total_gpus": 32,
+        "parallelism": {
+          "dp": 4,
+          "tp": 8,
+          "pp": 1,
+          "cp": 1,
+          "ep": 1
+        },
+        "weights_gb_per_gpu": 4.109460860490799,
+        "kv_cache_gb_per_gpu": 0.0,
+        "optimizer_gb_per_gpu": 24.656765162944794,
+        "gradients_gb_per_gpu": 4.109460860490799,
+        "activations_gb_per_gpu": 3.5999999999999996,
+        "runtime_overhead_gb": 2.5,
+        "total_vram_gb_per_gpu": 38.97568688392639,
+        "vram_capacity_gb_per_gpu": 80.0,
+        "utilization_pct": 48.719608604908,
+        "headroom_gb": 41.02431311607361,
+        "will_oom": false,
+        "kv_bytes_per_token": 327680.0,
+        "checkpoint_total_gb": 920.519232749939,
+        "sync_checkpoint_stall_secs": 460.2596163749695,
+        "recommendation": "SAFE: Use DP=4, TP=8, CP=1, EP=1 (ZeRO-3). Synchronous checkpoint (921 GB) would stall all 32 GPUs for 460.3s \u2014 enable WarpFabric CoW async checkpointing for 0s GPU stall."
+      },
+      {
+        "model_name": "Llama-3.3-70B",
+        "mode": "training-lora",
+        "total_gpus": 8,
+        "parallelism": {
+          "dp": 1,
+          "tp": 8,
+          "pp": 1,
+          "cp": 1,
+          "ep": 1
+        },
+        "weights_gb_per_gpu": 16.437843441963196,
+        "kv_cache_gb_per_gpu": 0.0,
+        "optimizer_gb_per_gpu": 3.1560659408569336,
+        "gradients_gb_per_gpu": 0.5260109901428223,
+        "activations_gb_per_gpu": 3.5999999999999996,
+        "runtime_overhead_gb": 2.5,
+        "total_vram_gb_per_gpu": 26.219920372962953,
+        "vram_capacity_gb_per_gpu": 80.0,
+        "utilization_pct": 32.7749004662037,
+        "headroom_gb": 53.78007962703705,
+        "will_oom": false,
+        "kv_bytes_per_token": 327680.0,
+        "checkpoint_total_gb": 156.75127506256104,
+        "sync_checkpoint_stall_secs": 78.37563753128052,
+        "recommendation": "SAFE: Use DP=1, TP=8, CP=1, EP=1 (ZeRO-3). Synchronous checkpoint (157 GB) would stall all 8 GPUs for 78.4s \u2014 enable WarpFabric CoW async checkpointing for 0s GPU stall."
+      }
+    ]
+  },
+  "dualpath_grid": [
+    {
+      "p": 1,
+      "d": 1,
+      "prefill_nodes": 1,
+      "decode_nodes": 1,
+      "pd_ratio": 1.0,
+      "bottleneck_free_min_pd": 0.06666666666666667,
+      "bottleneck_free_max_pd": 6.5,
+      "is_bottleneck_free": true,
+      "single_path_storage_bw_gb_s": 25.0,
+      "dual_path_aggregate_storage_bw_gb_s": 50.0,
+      "theoretical_io_speedup": 2.0
+    },
+    {
+      "p": 1,
+      "d": 2,
+      "prefill_nodes": 1,
+      "decode_nodes": 2,
+      "pd_ratio": 0.5,
+      "bottleneck_free_min_pd": 0.06666666666666667,
+      "bottleneck_free_max_pd": 6.5,
+      "is_bottleneck_free": true,
+      "single_path_storage_bw_gb_s": 25.0,
+      "dual_path_aggregate_storage_bw_gb_s": 75.0,
+      "theoretical_io_speedup": 3.0
+    },
+    {
+      "p": 1,
+      "d": 3,
+      "prefill_nodes": 1,
+      "decode_nodes": 3,
+      "pd_ratio": 0.3333333333333333,
+      "bottleneck_free_min_pd": 0.06666666666666667,
+      "bottleneck_free_max_pd": 6.5,
+      "is_bottleneck_free": true,
+      "single_path_storage_bw_gb_s": 25.0,
+      "dual_path_aggregate_storage_bw_gb_s": 100.0,
+      "theoretical_io_speedup": 4.0
+    },
+    {
+      "p": 1,
+      "d": 4,
+      "prefill_nodes": 1,
+      "decode_nodes": 4,
+      "pd_ratio": 0.25,
+      "bottleneck_free_min_pd": 0.06666666666666667,
+      "bottleneck_free_max_pd": 6.5,
+      "is_bottleneck_free": true,
+      "single_path_storage_bw_gb_s": 25.0,
+      "dual_path_aggregate_storage_bw_gb_s": 125.0,
+      "theoretical_io_speedup": 5.0
+    },
+    {
+      "p": 2,
+      "d": 6,
+      "prefill_nodes": 2,
+      "decode_nodes": 6,
+      "pd_ratio": 0.3333333333333333,
+      "bottleneck_free_min_pd": 0.06666666666666667,
+      "bottleneck_free_max_pd": 6.5,
+      "is_bottleneck_free": true,
+      "single_path_storage_bw_gb_s": 50.0,
+      "dual_path_aggregate_storage_bw_gb_s": 200.0,
+      "theoretical_io_speedup": 4.0
+    },
+    {
+      "p": 2,
+      "d": 8,
+      "prefill_nodes": 2,
+      "decode_nodes": 8,
+      "pd_ratio": 0.25,
+      "bottleneck_free_min_pd": 0.06666666666666667,
+      "bottleneck_free_max_pd": 6.5,
+      "is_bottleneck_free": true,
+      "single_path_storage_bw_gb_s": 50.0,
+      "dual_path_aggregate_storage_bw_gb_s": 250.0,
+      "theoretical_io_speedup": 5.0
+    },
+    {
+      "p": 4,
+      "d": 8,
+      "prefill_nodes": 4,
+      "decode_nodes": 8,
+      "pd_ratio": 0.5,
+      "bottleneck_free_min_pd": 0.06666666666666667,
+      "bottleneck_free_max_pd": 6.5,
+      "is_bottleneck_free": true,
+      "single_path_storage_bw_gb_s": 100.0,
+      "dual_path_aggregate_storage_bw_gb_s": 300.0,
+      "theoretical_io_speedup": 3.0
+    }
+  ],
+  "rust_cli_bench_raw": "\u26a1 WarpFabric Native Rust Micro-Benchmarks\n\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\n1. SlabAllocator (10k alloc+free churn, 0.0% frag): 2.65 ms (7536042 ops/s)\n2. KV-Cache 64K-token BLAKE3 chain (1,024 blocks) : 1.62 ms | 10,240 zero-copy gets: 1.17 ms (10240 hits)\n3. FFD Sequence Packer (5,000 seqs -> 993 packs)   : 17.51 ms | 99.9% util (5.04\u00d7 less padding)\n4. Parallel Tokenizer (2000 docs, 0.17 MB)       : 12.86 ms (13.3 MB/s)\n5. Atomic RL LoRA Sync (4 MiB verified swap)      : 4.70 ms | 100k snapshot reads: 2.94 ms\n6. Prefix + DualPath Router (10,000 decisions)    : 244.13 ms (24.4 \u00b5s/req | 40961 req/s)\n7. Safetensors Parallel Stream (64 MiB mmap->buf) : 42.54 ms (1.47 GB/s)\n"
+}

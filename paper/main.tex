@@ -1,0 +1,79 @@
+\documentclass[11pt, letterpaper]{article}
+
+\usepackage{warpfabric_style}
+
+\begin{document}
+\thispagestyle{firstpage}
+
+% ============================================================================
+% Clean Technical Report Title Block (Lab Monograph Style — Zero AI Clutter)
+% ============================================================================
+{\color{wfNavy}\rule{\linewidth}{1.6pt}}
+\vspace{5pt}
+
+\begin{flushleft}
+  {\footnotesize\ttfamily\color{wfRust}\MakeUppercase{Technical Report \quad$\cdot$\quad Systems for Machine Learning (cs.DC, cs.LG, cs.PF) \quad$\cdot$\quad Release v0.1.0}}
+
+  \vspace{6pt}
+  {\LARGE\bfseries\color{black!92} WarpFabric: A Unified Zero-Copy Rust Tensor Fabric, Multi-Tier KV-Cache Engine, and Pre-Flight Cluster Planner for Modern AI Systems\par}
+
+  \vspace{8pt}
+  {\large\bfseries Rahul Chaube}\\[2pt]
+  {\normalsize\color{wfSlate} EverestQ \quad$\cdot$\quad \href{https://www.rahulchaube1.com/}{\texttt{rahulchaube1.com}}}\\[5pt]
+  {\footnotesize\ttfamily\color{wfSlate}
+    Code: \href{https://github.com/Rahulchaube1/warpfabric}{github.com/Rahulchaube1/warpfabric}
+    \;\;$\cdot$\;\;
+    PyPI: \href{https://pypi.org/project/warpfabric/}{pypi.org/project/warpfabric}
+    \;\;$\cdot$\;\;
+    Crates: \href{https://crates.io/crates/warpfabric-core}{crates.io/crates/warpfabric-core}\\[2pt]
+    Workbench: \href{https://rahulchaube1.github.io/warpfabric/}{rahulchaube1.github.io/warpfabric}
+    \;\;$\cdot$\;\;
+    Docs: \href{https://docs.rs/warpfabric-core}{docs.rs/warpfabric-core}
+    \;\;$\cdot$\;\;
+    December 15, 2026
+  }
+\end{flushleft}
+
+\vspace{4pt}
+
+\begin{abstractbox}
+\textbf{\color{wfNavy}Abstract.}\quad
+Modern large language model (LLM) training, asynchronous reinforcement learning (RL) post-training, and agentic inference pipelines execute dense tensor kernels at 85\%--95\% of hardware roofline, yet empirical production studies show that 40\%--75\% of wall-clock time and accelerator spend is lost in the \emph{system seams} between fragmented tools. Checkpoint loaders copy unneeded optimizer states into Python heaps; multiprocessing data loaders duplicate host pages via \texttt{fork()} copy-on-write faults and \texttt{pickle} IPC; multi-turn agentic serving triggers 95\%--98.7\% KV-cache reuse that saturates prefill storage NICs while leaving decode NICs idle; synchronous RL rollouts stall training GPUs behind tail trajectories; trial-and-error sharding causes avoidable out-of-memory (OOM) crashes; and frozen collectives leave \texttt{nvidia-smi} reporting 100\% engine utilization while true \texttt{SM\_ACTIVE} sits at 2\%.
+
+We present \textbf{WarpFabric}, a memory-safe, zero-GIL Rust systems core (\texttt{warpfabric-core}) exposed through zero-copy PyO3 bindings (\texttt{warpfabric}) and a standalone CLI (\texttt{warpfabric-cli}) that unifies seven AI infrastructure fabrics in one process: (1)~a selective zero-copy \texttt{mmap} Safetensors reader exporting CPython Buffer Protocol views (\texttt{MmapTensorView}) with prefix predicate pushdown; (2)~Virtual Tensor Memory combining an $O(1)$, 0.0\%-external-fragmentation \texttt{SlabAllocator}, an automatic RAM$\leftrightarrow$NVMe \texttt{TieredKvCache} with both prefix-chained and position-independent modular BLAKE3 hashing, and a DeepSeek DualPath Equation~9 solver; (3)~a single-process lock-free prefetch DataLoader, First-Fit Decreasing (FFD) sequence packer, and parallel lossless tokenizer; (4)~a static pre-flight 5D Zero-OOM planner for Dense, GQA, MoE, and DeepSeek MLA models; (5)~a version-tagged async RL rollout buffer with TIS/OPSM staleness control and BLAKE3-verified atomic LoRA delta swapping; (6)~a Linux \texttt{sysfs} hardware doctor, SM-active stall classifier, and collective flight recorder; and (7)~a zero-allocation \texttt{u128}-bitset prefix-affinity and DualPath router.
+
+Across 7-trial statistical evaluations on a transparently disclosed 2-vCPU Linux host, WarpFabric achieves \textbf{5.6$\times$--225.9$\times$} faster selective Safetensors mapping across 4--128\,MiB shards ($\approx 0.20$\,ms constant via zero-copy views), \textbf{18.83$\times$} faster batch tokenization, \textbf{7.77$\times$} faster FFD sequence packing at \textbf{98.75\%--99.91\%} utilization (\textbf{5.15$\times$--15.04$\times$} less padding), \textbf{5.69$\times$} faster shuffled binary shard loading, \textbf{4.47$\times$} faster 64K-token BLAKE3 KV hashing, \textbf{93.75\%} KV survival under Block~0 prompt edits where prefix-chaining drops to 0\%, \textbf{7.54M\,ops/s} slab allocation, \textbf{29.4\,ns} atomic weight reads, and \textbf{24.4\,$\mu$s/req} disaggregated P/D routing up to 256 workers. Code, wheels, and binaries are dual-licensed under MIT and Apache-2.0.
+
+\vspace{4pt}
+{\footnotesize\textbf{Keywords:} AI Systems Infrastructure, Zero-Copy FFI, Rust, PyO3, Buffer Protocol, Safetensors, Tiered KV-Cache, DualPath, Sequence Packing, Async RL, Cluster Diagnostics.}
+\end{abstractbox}
+
+\vspace{4pt}
+{\color{wfRule}\rule{\linewidth}{0.6pt}}
+\clearpage
+
+\tableofcontents
+\clearpage
+
+% ============================================================================
+% Main Sections
+% ============================================================================
+\input{sections/01_introduction}
+\input{sections/02_architecture}
+\input{sections/03_safetensors_vtm}
+\input{sections/04_dataloader_planner}
+\input{sections/05_rlsync_diagnostics_router}
+\input{sections/05b_production_integrations}
+\input{sections/06_evaluation_related_conclusion}
+
+% ============================================================================
+% References (Classic BibTeX natbib -> arXiv-safe .bbl)
+% ============================================================================
+\bibliographystyle{plainnat}
+\bibliography{references}
+
+\clearpage
+\appendix
+\input{sections/07_appendices}
+
+\end{document}
