@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 295" width="960" height="295" role="img" aria-labelledby="title description">
+  <title id="title">Estimated memory for Llama 3.1 8B on one 24 GiB GPU</title>
+  <desc id="description">At 8192 tokens per sequence, a batch of four needs 20.46 GiB. A batch of eight needs 24.46 GiB, exceeding capacity by 0.46 GiB.</desc>
+  <defs>
+    <pattern id="over" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(35)">
+      <rect width="6" height="6" fill="#fc7136"/>
+      <rect width="2" height="6" fill="#fdd5bc"/>
+    </pattern>
+  </defs>
+  <!-- Planner v0.1.0, BF16 weights, FP16 KV. Scale 28 px/GiB from x=128. -->
+  <rect width="960" height="295" rx="12" fill="#0a1b2c"/>
+  <g font-family="Liberation Sans, Arial, sans-serif" fill="#f5f6f4">
+    <text x="36" y="47" font-size="24" font-weight="bold">Llama 3.1 8B</text>
+    <text x="204" y="46" font-size="19" fill="#b3c4d4">8,192 tokens per sequence</text>
+    <text x="800" y="47" font-size="19" fill="#ff9965" text-anchor="middle">24 GiB limit</text>
+    <g font-size="20" font-weight="bold">
+      <text x="36" y="112">Batch 4</text>
+      <text x="36" y="188">Batch 8</text>
+    </g>
+    <g fill="#f4ebd9">
+      <path d="M128 82h418.8v46H128zM128 158h418.8v46H128z"/>
+    </g>
+    <path fill="#8da6be" d="M546.8 82h42v46h-42zM546.8 158h42v46h-42z"/>
+    <path fill="#1fc6be" d="M588.8 82h112v46h-112zM588.8 158H800v46H588.8z"/>
+    <rect x="800" y="158" width="12.8" height="46" fill="url(#over)"/>
+    <path stroke="#ff9965" stroke-width="2" stroke-dasharray="5 4" d="M800 59V223"/>
+    <g font-size="18" font-weight="bold" text-anchor="middle" fill="#0a1b2c">
+      <text x="337" y="111">14.96</text><text x="337" y="187">14.96</text>
+      <text x="568" y="111">1.5</text><text x="568" y="187">1.5</text>
+      <text x="645" y="111">4</text><text x="701" y="187">8</text>
+    </g>
+    <g text-anchor="end" font-size="21" font-weight="bold">
+      <text x="922" y="112">20.46 GiB</text>
+      <text x="922" y="188" fill="#ff9965">24.46 GiB</text>
+    </g>
+    <path d="M36 231H924" stroke="#2d4256"/>
+    <g font-size="18">
+      <rect x="36" y="252" width="15" height="15" fill="#f4ebd9"/><text x="62" y="266">Weights</text>
+      <rect x="184" y="252" width="15" height="15" fill="#8da6be"/><text x="210" y="266">Runtime and activations</text>
+      <rect x="480" y="252" width="15" height="15" fill="#1fc6be"/><text x="506" y="266">KV cache</text>
+      <rect x="664" y="252" width="15" height="15" fill="url(#over)"/><text x="690" y="266">Over capacity</text>
+    </g>
+  </g>
+</svg>
