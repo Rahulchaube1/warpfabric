@@ -16,7 +16,7 @@ WarpFabric ships with automated CI/CD and packaging manifests for **7 major deve
    - **Repository:** `warpfabric`
    - **Workflow name:** `release.yml`
    - **Environment name:** `pypi`
-2. In GitHub repo **Settings → Environments**, create an environment named `pypi`.
+2. In GitHub repo **Settings → Environments**, create an environment named `pypi`, and in **Settings → Secrets and variables → Actions → Variables**, add `ENABLE_PYPI_PUBLISH=true`.
 3. Re-run the `Release` workflow or push tag `v0.1.1` — GitHub Actions automatically builds Linux (`x86_64` + `aarch64`), macOS (`arm64`), Windows (`x64`) wheels + sdist and publishes them to PyPI with zero long-lived API tokens!
 4. Or publish manually right now from a local terminal:
    ```bash

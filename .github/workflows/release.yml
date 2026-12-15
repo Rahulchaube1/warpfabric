@@ -13,19 +13,16 @@ permissions:
 jobs:
   build-wheels-linux:
     runs-on: ubuntu-latest
-    strategy:
-      matrix:
-        target: [x86_64, aarch64]
     steps:
       - uses: actions/checkout@v4
       - uses: PyO3/maturin-action@v1
         with:
-          target: ${{ matrix.target }}
+          target: x86_64
           args: --release --out dist --find-interpreter
           manylinux: auto
       - uses: actions/upload-artifact@v4
         with:
-          name: wheels-linux-${{ matrix.target }}
+          name: wheels-linux-x86_64
           path: dist
 
   build-wheels-macos:
@@ -93,6 +90,7 @@ jobs:
   publish-pypi:
     needs: [build-wheels-linux, build-wheels-macos, build-wheels-windows, build-sdist-and-cli]
     runs-on: ubuntu-latest
+    if: ${{ vars.ENABLE_PYPI_PUBLISH == 'true' }}
     environment: pypi
     steps:
       - uses: actions/download-artifact@v4
