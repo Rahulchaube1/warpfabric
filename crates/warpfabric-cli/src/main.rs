@@ -26,7 +26,7 @@ struct Cli {
 enum Commands {
     /// Static pre-flight Zero-OOM VRAM & 5D parallelism planner for Dense & MoE/MLA models.
     Plan {
-        /// Preset model: llama-3.1-8b, qwen3-32b, llama-3.3-70b, mixtral-8x22b, qwen3-235b-a22b, llama-3.1-405b, deepseek-v3-671b
+        /// Preset model: llama-3.1-8b, qwen2.5-32b, llama-3.3-70b, mixtral-8x22b, qwen3-235b-a22b, llama-3.1-405b, deepseek-v3-671b, gemma-3-12b, gemma-3-27b, qwen3-8b, qwen3-32b, mistral-small-3-24b
         #[arg(short, long, default_value = "llama-3.3-70b")]
         model: String,
         /// Mode: inference | training

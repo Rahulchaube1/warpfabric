@@ -91,10 +91,10 @@ impl ModelSpec {
                     head_dim: 128,
                 },
             }),
-            "qwen3-32b" | "qwen2.5-32b" => Ok(Self {
-                name: "Qwen3-32B".into(),
-                total_params_billions: 32.8,
-                active_params_billions: 32.8,
+            "qwen2.5-32b" => Ok(Self {
+                name: "Qwen2.5-32B".into(),
+                total_params_billions: 32.5,
+                active_params_billions: 32.5,
                 num_layers: 64,
                 hidden_size: 5120,
                 num_attention_heads: 40,
@@ -175,8 +175,78 @@ impl ModelSpec {
                     qk_rope_head_dim: 64,
                 },
             }),
+            "gemma-3-12b" => Ok(Self {
+                name: "Gemma-3-12B".into(),
+                total_params_billions: 12.2,
+                active_params_billions: 12.2,
+                num_layers: 48,
+                hidden_size: 3840,
+                num_attention_heads: 16,
+                num_experts: 1,
+                active_experts: 1,
+                attention: AttentionKind::Gqa {
+                    num_kv_heads: 8,
+                    head_dim: 256,
+                },
+            }),
+            "gemma-3-27b" => Ok(Self {
+                name: "Gemma-3-27B".into(),
+                total_params_billions: 27.4,
+                active_params_billions: 27.4,
+                num_layers: 62,
+                hidden_size: 5376,
+                num_attention_heads: 32,
+                num_experts: 1,
+                active_experts: 1,
+                attention: AttentionKind::Gqa {
+                    num_kv_heads: 16,
+                    head_dim: 128,
+                },
+            }),
+            "qwen3-8b" => Ok(Self {
+                name: "Qwen3-8B".into(),
+                total_params_billions: 8.2,
+                active_params_billions: 8.2,
+                num_layers: 36,
+                hidden_size: 4096,
+                num_attention_heads: 32,
+                num_experts: 1,
+                active_experts: 1,
+                attention: AttentionKind::Gqa {
+                    num_kv_heads: 8,
+                    head_dim: 128,
+                },
+            }),
+            "qwen3-32b" => Ok(Self {
+                name: "Qwen3-32B".into(),
+                total_params_billions: 32.8,
+                active_params_billions: 32.8,
+                num_layers: 64,
+                hidden_size: 5120,
+                num_attention_heads: 64,
+                num_experts: 1,
+                active_experts: 1,
+                attention: AttentionKind::Gqa {
+                    num_kv_heads: 8,
+                    head_dim: 128,
+                },
+            }),
+            "mistral-small-3-24b" => Ok(Self {
+                name: "Mistral-Small-3-24B".into(),
+                total_params_billions: 23.6,
+                active_params_billions: 23.6,
+                num_layers: 40,
+                hidden_size: 5120,
+                num_attention_heads: 32,
+                num_experts: 1,
+                active_experts: 1,
+                attention: AttentionKind::Gqa {
+                    num_kv_heads: 8,
+                    head_dim: 128,
+                },
+            }),
             other => Err(WarpError::InvalidConfig(format!(
-                "unknown preset '{other}'. Available: llama-3.1-8b, qwen3-32b, llama-3.3-70b, mixtral-8x22b, qwen3-235b-a22b, llama-3.1-405b, deepseek-v3-671b"
+                "unknown preset '{other}'. Available: llama-3.1-8b, qwen2.5-32b, llama-3.3-70b, mixtral-8x22b, qwen3-235b-a22b, llama-3.1-405b, deepseek-v3-671b, gemma-3-12b, gemma-3-27b, qwen3-8b, qwen3-32b, mistral-small-3-24b"
             ))),
         }
     }
@@ -533,5 +603,54 @@ mod tests {
         let safe_plan =
             plan_training(&qwen32, &cluster16, Precision::Bf16, 2, 8192, 3, true, None).unwrap();
         assert!(!safe_plan.will_oom);
+    }
+
+    #[test]
+    fn inference_planner_covers_gemma3_qwen3_and_mistral_small3_presets() {
+        let cluster = ClusterSpec {
+            num_nodes: 1,
+            gpus_per_node: 8,
+            vram_gb_per_gpu: 80.0,
+            storage_write_gb_s: 2.0,
+        };
+
+        let cases = [
+            ("gemma-3-12b", 393_216.0, false),
+            ("gemma-3-27b", 507_904.0, false),
+            ("qwen3-8b", 147_456.0, false),
+            ("qwen3-32b", 262_144.0, false),
+            ("qwen3-235b-a22b", 192_512.0, true),
+            ("mistral-small-3-24b", 163_840.0, false),
+        ];
+
+        for (preset, expected_kv_bpt, is_moe) in cases {
+            let spec = ModelSpec::preset(preset).unwrap();
+            let plan =
+                plan_inference(&spec, &cluster, Precision::Bf16, Precision::Fp16, 1, 4096).unwrap();
+
+            assert_eq!(plan.mode, "inference");
+            assert!(
+                plan.weights_gb_per_gpu > 0.0,
+                "{preset}: weights should be > 0"
+            );
+            assert!(
+                (plan.kv_bytes_per_token - expected_kv_bpt).abs() < 1e-6,
+                "{preset}: expected {expected_kv_bpt} KV bytes/token, got {}",
+                plan.kv_bytes_per_token
+            );
+            assert!(!plan.will_oom, "{preset}: should fit on 8x80GB");
+
+            if is_moe {
+                assert!(
+                    plan.parallelism.ep > 1,
+                    "{preset}: MoE preset should set EP > 1"
+                );
+            } else {
+                assert_eq!(
+                    plan.parallelism.ep, 1,
+                    "{preset}: dense preset should set EP == 1"
+                );
+            }
+        }
     }
 }
